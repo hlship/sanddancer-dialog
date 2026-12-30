@@ -14,14 +14,14 @@ I also chose not to override the default narration.
 Special thanks to Daniel Stelzer for [working out how to handle some complex parsing needed to tune the radio](https://intfiction.org/t/understanding-complicated-numbers/46769/2), using his
 [kinds of value](https://bitbucket.org/dstelzer/dialog-extensions/src/master/kov.dg) extension.
 
-Currently tested against Dialog `1a/01`.
+Currently tested against Dialog `1c/02`.
 
 ## History
 
 ### v8 - UNRELEASED
 
-- Switch to v0.8 of Threaded Conversation library
-- Add the Dialog 1a/01 versions of stdlib.dg and stddebug.dg.
+- Add the Dialog 1c/02 versions of stdlib.dg and stddebug.dg.
+- Convert threaded conversation and scene support to use dialog-extensions 0.9.0
 - Fix not getting correct responses when going south from Backtracking
 - Fix a broken rule that affects some of Coyote's speech
 - Fix broken logic concerning the flashlight during Coyote's meeting

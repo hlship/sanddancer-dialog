@@ -48,12 +48,17 @@
 (perform [smell])
     The desert smells of dust.
 
-%% Make sure these objects are topics (for 1a/01 compiler)
+%% In stdlib 1.2.x, reachability is determined by comparing "ceilings": the first
+%% closed container (or the room) above the player, and the same for the target object.
+%% Knock, inside the (closed) pickup truck, has the truck as his ceiling, but the
+%% glove compartment is #partof the truck, not #in it, so its ceiling is the room
+%% outside the truck -- and it can't be reached from inside the truck.
+%% Parts of whatever the player is inside of should be reachable (and so should
+%% anything in or on those parts, such as the contents of the open glove compartment).
 
-#on
-#bravery
-#heldby
-#wornby
-#partof
-#behind
-#under
+(reachability ceiling of $Obj is $Ceil)
+    ($Obj is #partof $Ceil)
+    (current player $Player)
+    (reachability ceiling of $Player is $Ceil)
+
+

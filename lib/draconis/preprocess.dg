@@ -52,7 +52,13 @@
 (preprocessing entry point $InChars $OutChars)
 	($InChars = $OutChars)
 
-%% This replaces a bit from the Standard Library
+%% This replaces a bit from the Standard Library.
+%% It must be kept in sync with (read-parse-act) in stdlib.dg; the only differences
+%% are that the player's input is run through (preprocess command line $ into $)
+%% before being parsed. Beware that anything the standard library does in its own
+%% version that is missing here (such as the (game has ended) branch, which is what
+%% displays the UNDO/RESTORE/QUIT/RESTART menu after (game over $)) will silently
+%% stop working.
 (read-parse-act)
 	(rebuild scope)
 	(if) (deferred commandline $Words) (then)
@@ -60,9 +66,20 @@
 		(stoppable) {
 			(parse commandline $Words with choices [])
 		}
+	(elseif) (game has ended) (then)
+		(game over)
 	(else)
 		(par)
 		(stoppable) {
+			%% If this flag is still set, then a long-distance movement was interrupted by a (stop) before it reached its last step. We should explain this to the player.
+			(if) (moving long distances) (then)
+				(div @meta) {
+					Because something dramatic happened, your movement was cut short.
+				}
+				(now) ~(moving long distances)
+				(now) ~(last step of movement)
+			(endif)
+
 			(if)
 				(scoring enabled)
 				(score notifications are on)
@@ -81,17 +98,19 @@
 					(now) ($DispObj is choice-exhausted)
 					(if) ($DispObj flows to $Fallback) (then)
 						(activate node $Fallback)
+					(else)
+						(activate parser)
 					(endif)
 				(endif)
 				(redraw status bar)
-				(enumerate choices $ChoiceList 1)
+				(get choice of $ChoiceList into $RawWords)
 			(else)
 				(redraw status bar)
 				($ChoiceList = [])
+				(prompt and input $RawWords)
 			(endif)
 
-			> (get input $Words)
-			(preprocess command line $Words into $Words2)
+			(preprocess command line $RawWords into $Words2)
 			(parse commandline $Words2 with choices $ChoiceList)
 		}
 	(endif)

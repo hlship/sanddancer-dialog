@@ -9,7 +9,7 @@ but it's too late, you're crashing, you crash...
 [0m[1mSand-dancer
 [0mA Desert Fable by Aaron Reed, Alexei Othenin-Girard, and Howard M. Lewis Ship.
 Release 8. Serial number DEBUG.
-Dialog Interactive Debugger (dgdebug) version 1c/02. Library version 0.44. Debugging extension 1.1.
+Dialog Interactive Debugger (dgdebug) version 1c/02. Library version 1.2.3. Debugging extension 1.2.2-dev.
 Kinds-of-Value version 0.1 by Daniel Stelzer
 Pattern-Matching version 0.1 by Daniel Stelzer
 Preprocessing version 0.1 by Daniel Stelzer
@@ -1554,13 +1554,14 @@ You go, and the clouds are gone and the stars are so bright you squint. You patc
 
 You shut off the headlights as you pull up to the trailer, and climb in through her window for old times sake, crazy courage her sister at least appreciated if not her old man. She's awake of course, always no matter how quiet you are, and she holds out a hand from somewhere under the blankets. And as she's doing it you're suddenly exhausted, beyond exhausted but also safe, warm even before you slip under the covers. She half turns to kiss you as you fumble with the blankets but you're so tired all you can do is push your face against her neck and slip an arm around her warm skin, and she starts to ask you something but it's too late, you're crashing, you're crashing, you crash...
 
-     [0m[1m*** You have honor. ***[0m
-
-Would you like to:
+[0m[1m     *** You have honor. ***
+[0m
+[0m[4mWould you like to:
      UNDO the last move,
      RESTORE a saved position,
      QUIT the program,
      or RESTART from the beginning?
+[0m> 
 
 --------------------------------------------------------------------------------
 id: 1723218892924
@@ -2757,7 +2758,7 @@ Eh. You couldn't really get into a good brood about that when it's this damn col
 
 --------------------------------------------------------------------------------
 id: 1724440104647
-parent-id: 0
+parent-id: 1781807508599
 command: open glove
 --------------------------------------------------------------------------------
 > open glove
@@ -2817,8 +2818,8 @@ parent-id: 1724440104652
 command: undo
 --------------------------------------------------------------------------------
 > undo
-Undoing the last turn (open wallet).
-[0m[1mMiddle of Nowhere[0m (in the pickup truck)
+[0m[4mUndoing the last turn (open wallet).
+[0m[0m[1mMiddle of Nowhere[0m (in the pickup truck)
 
 --------------------------------------------------------------------------------
 id: 1724440104654
@@ -3746,7 +3747,8 @@ parent-id: 1724440104736
 command: ask real
 --------------------------------------------------------------------------------
 > ask real
-(I only understood you as far as wanting to ask someone something.)
+[0m[4m(I only understood you as far as wanting to ask someone something.)
+[0m
 
 --------------------------------------------------------------------------------
 id: 1724440104738
@@ -4176,7 +4178,7 @@ command: rabbit
 > rabbit
 "Are you like the rabbit?" you ask.
 
-He grins, not unkindly but not exactly kindly either. "That cute little jackalope?" he says, itching underneath his jacket, slowly. "He's got his upsides, I guess. has its place. But if you're always in the spotlight, you'll never learn how to live in the shadows. And most of us spend a lot of time in the shadows."
+He grins, not unkindly but not exactly kindly either. "That cute little jackalope?" he says, itching underneath his jacket, slowly. "He's got his upsides, I guess. Courage has its place. But if you're always in the spotlight, you'll never learn how to live in the shadows. And most of us spend a lot of time in the shadows."
 
 You could ask about trading.
 
@@ -5756,13 +5758,14 @@ You speed up, drive backwards at a thousand miles an hour to work, and unfix jun
 
 But you don't turn around. You try, but it's kinda like trying to stop falling, and you suddenly get that you[0m[4m are[0m falling, plummeting back faster and faster like you got pushed off the cliff of now. You're unmeeting Ocean and unditching school and unsmoking for the first time behind the dumpsters, faster and faster, stomach in your throat, memories blowing back your hair as they rocket past. You're a kid again unskateboarding and unlearning video game combos, screaming backwards faster and faster and you get it now, you get the lizard's joke. He's making you free by unmaking you, fixing the burden by erasing the guy who's bearing it, and you're unlearning to read and unlearning to walk and uncrawling and uncrying and then some brilliant moment of light and noise and chaos comes shrieking towards you hella fast, fast, faster than anything and it's too late, you're crashing, you're crashing, you crash...
 
-     [0m[1m*** You have freedom. ***[0m
-
-Would you like to:
+[0m[1m     *** You have freedom. ***
+[0m
+[0m[4mWould you like to:
      UNDO the last move,
      RESTORE a saved position,
      QUIT the program,
      or RESTART from the beginning?
+[0m> 
 
 --------------------------------------------------------------------------------
 id: 1725254972199
@@ -5960,13 +5963,14 @@ You go, and the clouds are gone and the stars are so bright you squint. You patc
 
 You shut off the headlights as you pull up to the trailer, and climb in through her window for old times sake, crazy courage her sister at least appreciated if not her old man. She's awake of course, always no matter how quiet you are, and she holds out a hand from somewhere under the blankets. And as she's doing it you're suddenly exhausted, beyond exhausted but also safe, warm even before you slip under the covers. She half turns to kiss you as you fumble with the blankets but you're so tired all you can do is push your face against her neck and slip an arm around her warm skin, and she starts to ask you something but it's too late, you're crashing, you're crashing, you crash...
 
-     [0m[1m*** You have honor. ***[0m
-
-Would you like to:
+[0m[1m     *** You have honor. ***
+[0m
+[0m[4mWould you like to:
      UNDO the last move,
      RESTORE a saved position,
      QUIT the program,
      or RESTART from the beginning?
+[0m> 
 
 --------------------------------------------------------------------------------
 id: 1725254972214
@@ -6266,10 +6270,41 @@ In the morning some highway patrol dude shakes you awake with a lecture and a ri
 
 When you hit the Pacific you roll up your jeans and wade into the surf for the first time in your life. And it's warm on the top and cool underneath and this is all you want, this moment, this here and now. You'll find work and you'll find love but you'll never find home and that's okay. It's okay. You wade deeper and the waves lap higher and then a big one rolls in, blue and white, and you feel strong, strong as it crests and smashes into you with the force of all the water in the world, and you laugh and try to stay on your feet but it's too late, you're crashing, you're crashing, you crash...
 
-     [0m[1m*** You have spirit. ***[0m
-
-Would you like to:
+[0m[1m     *** You have spirit. ***
+[0m
+[0m[4mWould you like to:
      UNDO the last move,
      RESTORE a saved position,
      QUIT the program,
      or RESTART from the beginning?
+[0m> 
+
+--------------------------------------------------------------------------------
+id: 1781807508599
+parent-id: 0
+command: debug room
+--------------------------------------------------------------------------------
+> debug room
+#middle-of-nowhere (around the tower, in range of headlights, inherently dark)
+    #tire-tracks #in (attracted)
+    #tower #in (attracted)
+    #sagebrush #in (attracted)
+    #desert-sand #in (attracted)
+    #pickup-truck #in (blocks passage, openable, enterable)
+        #knock #in (provides light)
+            #lighter #heldby (item, handled)
+            #wallet #heldby (blocks passage, item, handled, opaque, openable)
+                #license #in (item)
+                #receipt #in (item)
+                #photo #in (blocks passage, item, opaque, openable)
+                    #ultrasound #in (item)
+            #jacket #wornby (item, wearable)
+            #emotional-baggage #heldby (item, handled)
+                #grandmas-stories #in
+        #jade #in (item)
+        #glove-compartment #partof (blocks passage, opaque, openable)
+            #pack #in (item)
+        #headlights #partof (switchable, on)
+    #whiffs-of-gasoline #in
+    #saguaro #in
+    #lizard #in (animate)

@@ -1,6 +1,5 @@
 
-(library version)
-	Library version 0.44.
+(library version) Library version 1.2.3.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Global variables
@@ -48,17 +47,29 @@
 	margin-top: .3em;
 	font-family: Geneva, sans-serif;
 
+(style class @gameover)
+	font-weight: bold;
+	margin-top: 1em;
+	margin-bottom: 1em;
+
 (style class @bold)
 	font-weight: bold;
 
 (style class @italic)
 	font-style: italic;
 
+%% For messages that come from the program, rather than from the game world
+(style class @meta)
+	font-face: sans-serif;
+	font-style: italic;
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Interface declarations for predicates typically defined in story code
 
 (interface (name $<Obj))
+(interface (tagged name $<Obj))
 (interface (descr $<Obj))
+(interface (initial appearance $<Obj))
 (interface (appearance $<Obj))
 (interface (appearance $<Obj $<Rel $<Loc))
 (interface (feel $<Obj))
@@ -72,7 +83,6 @@
 (interface (from $<Room go $>Dir to $>Obj))
 (interface (from $<Room through $>Door to $>Obj))
 
-(interface (add $>Obj to scope))
 (interface ($<Room attracts $>Obj))
 
 (interface (maximum score $>Number))
@@ -101,6 +111,9 @@
 (interface (prevent $<Action))
 (interface (perform $<Action))
 (interface (after $<Action))
+
+(interface (action $<Action requires $>Obj to be present))
+(interface (action $<Action requires $>Obj to be touched))
 
 (interface (group-before $<GroupAction))
 (interface (group-refuse $<GroupAction))
@@ -135,6 +148,15 @@
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Relations
+
+%% Avoid compiler warnings with --warn-not-topic
+#in
+#on
+#partof
+#heldby
+#wornby
+#under
+#behind
 
 (relation #in)		%% Note: #in is also a direction
 (relation #on)
@@ -286,6 +308,7 @@
 (actor container $Obj)		*(room $Obj)
 (animate $Obj)			*(female $Obj)
 (animate $Obj)			*(male $Obj)
+(animate $Obj)			*(gender-neutral $Obj)
 (container $Obj)		*(actor container $Obj)
 (item $Obj)			*(wearable $Obj)
 (supporter $Obj)		*(actor supporter $Obj)
@@ -323,13 +346,14 @@
 
 %% These are typically static traits:
 
+(ambiguously plural $)	(fail)
 (an $)			(fail)
 (door $)		(fail)
 (edible $)		(fail)
 (female $)		(fail)
+(gender-neutral $)	(fail)
 (fine where it is $)	(fail)
 (inherently dark $)	(fail)
-(intangible $)		(fail)
 (item $)		(fail)
 (lockable $)		(fail)
 (male $)		(fail)
@@ -363,7 +387,7 @@
 %% Rooms and doors
 
 (name (room $))		location
-(room header $Room)	(Name $Room)
+(room header $Room)	(Tagged name $Room)
 (look (room $R))	You are here.
 
 (interface (from $<Room go $>Dir to room $>Obj))
@@ -427,20 +451,26 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Access rules
 
-(global variable (current visibility ceiling $))
+(interface (visibility ceiling of $<Obj is $>Ceil))
 
-(recompute visibility)
-	(current player $Player)
-	(visibility ceiling of $Player is $Ceil)
-	(now) (current visibility ceiling $Ceil)
-	(if) (light reaches ceiling $Ceil) (then)
-		(now) (player can see)
+(visibility ceiling of $Obj is $Ceil)
+	(if) ($Obj has parent $Parent) (then)
+		(if)
+			(opaque $Parent)
+			($Obj has relation $Rel)
+			(if) ($Rel = #in) (then)
+				($Parent is closed)
+			(else)
+				($Rel = #under)
+			(endif)
+		(then)
+			($Ceil = $Parent)
+		(else)
+			(visibility ceiling of $Parent is $Ceil)
+		(endif)
 	(else)
-		(now) ~(player can see)
+		($Ceil = $Obj)
 	(endif)
-
-(recompute visibility)
-	%% E.g. if there is no current player.
 
 (interface (light reaches ceiling $<Ceil))
 
@@ -451,99 +481,87 @@
 	*($Obj provides light)
 	(visibility ceiling of $Obj is $Ceil)
 
-(interface (visibility ceiling of $<Obj is $>Ceil))
+(global variable (current scope ceiling $))
 
-(visibility ceiling of $Obj is $Ceil)
-	(if) ($Obj has parent $Parent) (then)
-		(if)
-			($Obj has relation #in)
-			(opaque $Parent)
-			($Parent is closed)
-		(then)
-			($Ceil = $Parent)
-		(else)
-			(visibility ceiling of $Parent is $Ceil)
-		(endif)
+(recompute visibility)
+	(current player $Player)
+	(visibility ceiling of $Player is $Ceil)
+	(if) (light reaches ceiling $Ceil) (then)
+		(now) (current scope ceiling $Ceil)
+		(now) (player can see)
 	(else)
-		($Ceil = $Obj)
+		(reachability ceiling of $Player is $RCeil)
+		(now) (current scope ceiling $RCeil)
+		(now) ~(player can see)
 	(endif)
+
+(recompute visibility)
+	%% Fallback e.g. if there is no current player.
 
 (interface (player can see $<Obj))
 
 (player can see $Obj)
-	(current visibility ceiling $Ceil)
-	(if) (visibility ceiling of $Obj is $Ceil) (then)
-		{
-			(player can see)
-		(or)
-			(current player $Player)
-			($Obj has ancestor $Player)
-		}
-	(else)
-		(room $Obj)
+	(player can see)
+	(current scope ceiling $Ceil)
+	(if) (room $Obj) ~($Obj = $Ceil) (then)
 		(room $Ceil)
-		(player can see)
 		{
 			(from $Ceil go $ to $Obj)
 		(or)
 			(from $Ceil through $Door to $Obj)
 			~($Door blocks light)
 		}
+	(else)
+		(visibility ceiling of $Obj is $Ceil)
 	(endif)
 
 (interface (reachability ceiling of $<Obj is $>Ceil))
 
-(reachability ceiling of $O is $Ceil)
-	(if) ($O is $Rel $Parent) (then)
-		(if) ($Rel = #in) ($Parent is closed) (then)
-			($Parent = $Ceil)
+(reachability ceiling of $Obj is $Ceil)
+	(if) ($Obj is $Rel $Parent) (then)
+		(if)
+			($Rel = #in)
+			($Parent is closed)
+		(or)
+			($Rel = #under)
+			($Parent is #wornby $Actor)
+			~(current player $Actor)
+		(then)
+			($Ceil = $Parent)
 		(else)
 			(reachability ceiling of $Parent is $Ceil)
 		(endif)
 	(else)
-		($O = $Ceil)
+		($Ceil = $Obj)
 	(endif)
 
-(interface (trace reachability $<Obj to $<Player or $<Ceil))
+(interface (player can reach $<Obj))
 
-(trace reachability $Obj to $Obj or $)
-(trace reachability $Obj to $ or $Obj)
-(trace reachability $Obj to $Ceil1 or $Ceil2)
-	($Obj is $Rel $Parent)
-	(if) ($Rel = #in) ($Parent is closed) (then)
-		($Parent = $Ceil2)
-	(else)
-		(trace reachability $Parent to $Ceil1 or $Ceil2)
-	(endif)
-
-(interface ($<Obj is reachable by $<Actor))
-
-($Obj is reachable by $Actor)
-	~(out of reach $Obj)
-	(reachability ceiling of $Actor is $Ceil)
-	(reachability ceiling of $Obj is $Ceil)
-
-(interface ($<Obj is reachable by player))
-
-($Obj is reachable by player)
+(player can reach $Obj)
 	~(out of reach $Obj)
 	(current player $Player)
 	(reachability ceiling of $Player is $Ceil)
-	(trace reachability $Obj to $Player or $Ceil)
+	{
+		($Obj = $Ceil)
+	(or)
+		(reachability ceiling of $Obj is $Ceil)
+	}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Scope
 
-%% This predicate can be extended by the game, typically using rules that check
-%% certain conditions, e.g. what the current room is:
+%% The following predicate can be extended by the game, typically using rules
+%% that check certain conditions, e.g. what the current room is:
 
-(add $ to scope)	(fail)
+(interface (add $>Obj to scope))
 
-%% These rules should generally be left as they are:
+(add #darkness to scope)
+	~(player can see)
 
-(rebuild scope)
-	(update environment around player)
-	(forget pronouns out of scope)
+%% The default scope is everything that the player can see or reach, plus
+%% objects that are marked out of reach but would be reachable otherwise.
+%% Instead of querying the predicates defined above, we compute all of this in
+%% a single traversal of the object tree, for better performance.
 
 (interface ($>Obj is in scope))
 
@@ -551,56 +569,93 @@
 	*(add $Obj to scope)
 
 ($Obj is in scope)
-	(if) (player can see) (then)
-		(current visibility ceiling $Ceil)
-		{
-			*($Obj is visible up to $Ceil)
-		(or)
-			(room $Ceil)
-			{
-				*(from $Ceil go $ to $Obj)
-				(room $Obj)
-			(or)
-				*(from $Ceil through $Door to $Obj)
-				~($Door blocks light)
-			}
-		}
-	(else)
-		{
-			(current visibility ceiling $Obj)
-		(or)
-			(current player $Player)
-			*($Obj is visible up to $Player)
-		}
-	(endif)
-
-(interface ($>Obj is visible up to $<Ceil))
-
-($Obj is visible up to $Obj)
-
-($Obj is visible up to $Ceiling)
-	(if) (bound $Obj) (then)
-		($Obj has parent $Parent)
-		~{
-			($Obj has relation #in)
-			(opaque $Parent)
-			($Parent is closed)
-			~(current visibility ceiling $Parent)
-		}
-		($Parent is visible up to $Ceiling)
-	(else)
-		(if)
-			(opaque $Ceiling)
-			($Ceiling is closed)
-			~(current visibility ceiling $Ceiling)
-		(then)
-			*($Sub has parent $Ceiling)
-			~($Sub has relation #in)
+	(current scope ceiling $Ceil)
+	(if) (fully bound $Obj) (then)
+		(if) (player can see) (then)
+			(traverse scope bottom-up $Obj to $Ceil wearer $)
 		(else)
-			*($Sub has parent $Ceiling)
+			{
+				($Obj = $Ceil)
+			(or)
+				(reachability ceiling of $Obj is $Ceil)
+			}
 		(endif)
-		*($Obj is visible up to $Sub)
+	(else)
+		{
+			($Obj = $Ceil)
+		(or)
+			*($InCeil is #in $Ceil)
+			*(traverse scope top-down $Obj from $InCeil wearer $)
+		}
 	(endif)
+
+($Obj is in scope)
+	(if) (bound $Obj) (then)
+		(room $Obj)
+	(endif)
+	(player can see)
+	(current scope ceiling $Ceil)
+	(room $Ceil)
+	{
+		*(from $Ceil go $ to $Obj)
+		(room $Obj)
+	(or)
+		*(from $Ceil through $Door to $Obj)
+		~($Door blocks light)
+	}
+
+(interface (traverse scope bottom-up $<Obj to $<Ceil wearer $Wearer))
+
+(traverse scope bottom-up $Ceil to $Ceil wearer $)
+(traverse scope bottom-up $Obj to $Ceil wearer $Wearer)
+	($Obj is $Rel $Parent)
+	(if) ($Rel = #wornby) (then)
+		($Parent = $Wearer)
+	(endif)
+	(if) ($Parent = $Ceil) (then)
+		($Rel = #in)
+	(elseif) (opaque $Parent) (then)
+		(if) ($Rel = #in) (then)
+			($Parent is open)
+		(elseif) ($Rel = #under) (then)
+			(current player $Wearer)
+		(endif)
+	(endif)
+	(traverse scope bottom-up $Parent to $Ceil wearer $Wearer)
+
+(interface (traverse scope top-down $>Obj from $<Ceil wearer $Wearer))
+
+(traverse scope top-down $Obj from $Obj wearer $)
+(traverse scope top-down $Output from $Obj wearer $Wearer)
+	(if) (opaque $Obj) (then)
+		*($Child is $Rel $Obj)
+		(if) ($Rel = #in) (then)
+			($Obj is open)
+		(elseif) ($Rel = #under) (then)
+			(current player $Wearer)
+		(endif)
+	(else)
+		*($Child is $Rel $Obj)
+	(endif)
+	(if) ($Rel = #wornby) (then)
+		($Wearer = $Obj)
+	(endif)
+	*(traverse scope top-down $Output from $Child wearer $Wearer)
+
+#darkness
+(name *)	darkness
+(dict *)	dark
+(singleton *)
+(intangible *)
+(descr *)	(narrate darkness)
+
+(rebuild scope)
+	(update environment around player)
+	(forget pronouns out of scope)
+
+%% Debugging predicate:
+
+(interface (scope))
 
 (scope)
 	(rebuild scope)
@@ -638,16 +693,20 @@
 (interface (enter $<Room))
 
 (enter $Room)
+	(now) (don't mark the room as visited yet) %% We keep ($ is visited) unset until after (narrate entering $) has had its chance to describe things
 	(move player to #in $Room)
 	(narrate entering $Room)
+	(mark the location as visited)
 
 (interface (enter $<Room by $<Vehicle))
 
 (enter $Room by $Vehicle)
 	(now) ($Vehicle is #in $Room)
 	(now) ($Vehicle is handled)
+	(now) (don't mark the room as visited yet)
 	(update environment around player)
 	(narrate entering $Room)
+	(mark the location as visited)
 
 (update environment around player)
 	(if) (current player $Player) ($Player is in room $Room) (then)
@@ -657,12 +716,19 @@
 			(now) ($Object is #in $Room)
 		}
 		(recompute visibility)
-		(if) ($Room is unvisited) (player can see) (then)
-			(now) ($Room is visited)
-		(endif)
+		(mark the location as visited)
 	(endif)
 
-(narrate entering (room $))
+(mark the location as visited)
+	(don't mark the room as visited yet) %% This flag prevents it only once
+	(now) ~(don't mark the room as visited yet)
+(mark the location as visited)
+	(if) (current room $Room) ($Room is unvisited) (player can see) (then)
+		(now) ($Room is visited)
+	(endif)
+
+(narrate entering (room $Room))
+	(now) (looking after moving)
 	(par)
 	(try [look])
 
@@ -701,7 +767,7 @@
 
 (perform [look $Dir])
 	(if)
-		(current visibility ceiling $Room)
+		(current scope ceiling $Room)
 		(room $Room)
 		(from $Room go $Dir to $Target)
 	(then)
@@ -757,12 +823,9 @@
 
 %% Reachability not required, but visibility:
 
-(refuse [look $ $Obj])
-	(just)
-	{
-		(when $Obj is not here)
-		(or) (when $Obj is out of sight)
-	}
+~(action [look $ $] requires $ to be touched)
+(refuse [look $ $Obj]) (when $Obj is out of sight)
+%% This is the only action in the standard library that refuses based on visibility, so it's implemented as a specific rule here instead of a more general (action $ requires $ to be seen). If more actions require it in the future, though, that could easily change.
 
 (before [look #in (opaque $Obj)])
 	($Obj is closed)
@@ -789,7 +852,7 @@
 
 (prevent [look #in (opaque $Obj)])
 	($Obj is closed)
-	~(current visibility ceiling $Obj)
+	~(current scope ceiling $Obj)
 	(if) (openable $Obj) (then)
 		(The $Obj is) closed.
 	(else)
@@ -798,6 +861,12 @@
 
 (prevent [look #behind (room $Obj)])
 	Looking behind (the $Obj) doesn't make sense.
+
+(prevent [look #under $Obj])
+	($Obj is #wornby $Actor)
+	~(current player $Actor)
+	(animate $Actor)
+	(The $Actor) might not like that.
 
 (perform [look $Rel $Obj])
 	(collect $C)
@@ -834,7 +903,7 @@
 (unlikely [find $Obj])
 	($Obj is nowhere)
 
-~(refuse [find $])
+~(action [find $] requires $ to be present)
 
 (prevent [find (not here $Obj)])
 	You don't know where to find (the $Obj).
@@ -875,7 +944,7 @@
 (understand [who am i] as [examine $Player])
 	(current player $Player)
 
-~(refuse [examine $]) %% No need for reachability.
+~(action [examine $] requires $ to be touched)
 
 (instead of [examine (room $Obj)])
 	(current room $Here)
@@ -894,7 +963,9 @@
 		You can't get a good view of (the $Obj) from here.
 	(endif)
 
-(perform [examine (current visibility ceiling $Obj)])
+(perform [examine $Obj])
+	(current player $Player)
+	($Player is nested #in $Obj)
 	(look $Obj)
 
 (perform [examine $Obj])
@@ -940,12 +1011,33 @@
 (describe action [look])
 	look around
 
+%% We want to reset (moving long distances) just before the final [look]
+(before [look])
+	(last step of movement)
+	(now) ~(moving long distances)
+	(now) ~(last step of movement)
+
+%% And (looking after moving) just after
+(on every tick)
+	(now) ~(looking after moving)
+
 (perform [look])
 	(current player $Player)
 	($Player is $Rel $Loc)
+	{ (verbosity level $Verbosity) (or) ($Verbosity = 2) } %% Just in case
 	(div @roomheader) (location headline)
-	(if) (player can see) (then)
-		(current visibility ceiling $Ceil)
+	(if)
+		(looking after moving)
+		{
+			($Verbosity = 0) (or) %% Verbosity 0: when moving at all
+			(current room $Room) ($Room is visited) ($Verbosity < 2) (or) %% Verbosity 1: when visited
+			(moving long distances) ($Verbosity < 3) %% Verbosity 2: when moving long distances
+		}
+	(then)
+		%% No room description, keep it brief
+		(par)
+	(elseif) (player can see) (then)
+		(current scope ceiling $Ceil)
 		(look $Ceil)
 		(make appearances $Rel $Loc)
 		(par)
@@ -960,6 +1052,10 @@
 (instead of [search (current room $R)])
 	(try [look])
 
+(prevent [search (animate $Obj)])
+	~(current player $Obj)
+	(The $Obj) might not like that.
+
 (perform [search $O])
 	(if) (opaque $O) ($O is closed) (then)
 		($InList = [])
@@ -968,7 +1064,11 @@
 	(endif)
 	(collect $C) *($C is #on $O) (reveal $C) (into $OnList)
 	(collect $C) *($C is #behind $O) (reveal $C) (into $BehindList)
-	(collect $C) *($C is #under $O) (reveal $C) (into $UnderList)
+	(if) ($O has relation #wornby) (then)
+		($UnderList = [])
+	(else)
+		(collect $C) *($C is #under $O) (reveal $C) (into $UnderList)
+	(endif)
 	(if) (nonempty $InList) (then)
 		(if) ($InList = [$InObj]) (then)
 			(A $InObj) (is $InObj) in (the $O).
@@ -1016,9 +1116,7 @@
 (grammar [listen to [single]] for [listen to $])
 
 %% Don't require reachability:
-
-(refuse [listen to $Obj])
-	(just) (when $Obj is not here)
+~(action [listen to $] requires $ to be touched)
 
 (perform [listen to $Obj])
 	(if) (current player $Obj) (then)
@@ -1050,6 +1148,10 @@
 		($Obj is part of $Player)
 	}
 	Your feelings for yourself are primarily of a platonic nature.
+
+(perform [kiss (animate $Obj)])
+	(The $Obj) (doesn't $Obj) seem receptive to that sort of thing.
+	(tick) (stop)
 
 (perform [kiss $Obj])
 	(The $Obj is) unmoved by your display of affection.
@@ -1139,14 +1241,7 @@
 	(endif)
 
 %% The target doesn't have to be reachable:
-
-(refuse [throw $Obj at $Target])
-	(just)
-	{
-		(when $Obj is not here)
-		(or) (when $Target is not here)
-		(or) (when $Obj is out of reach)
-	}
+(action [throw $Obj at $] requires $Obj to be touched) (just)
 
 (before [throw $Obj at $])
 	(current player $Actor)
@@ -1187,8 +1282,11 @@
 (grammar [take/grab/snatch/steal/acquire/hold/gather/get/pick [takable]] for [take $])
 (grammar [pick up [takable]] for [take $])
 
+(unlikely [take ~(item $)])
+
 (unlikely [take $Obj])
-	~(item $Obj) (or) ($Obj has relation $Rel) ($Rel is one of [#partof #heldby #wornby])
+	($Obj has relation $Rel)
+	($Rel is one of [#partof #heldby #wornby])
 
 (unlikely [take $Obj from $Parent])
 	~($Obj has ancestor $Parent)
@@ -1205,16 +1303,6 @@
 		That's not where (the $Obj) (is $Obj).
 	(endif)
 
-(perform [take $Obj from $Parent])
-	(current player $Player)
-	($Obj is recursively worn by $Player)
-	{
-		($Parent = $Player)
-	(or)
-		($Parent has ancestor $Player)
-	}
-	(try [remove $Obj])
-
 (perform [take $Obj from $])
 	(try [take $Obj])
 
@@ -1225,6 +1313,7 @@
 
 (prevent [take $Obj])
 	(when $Obj is already held)
+	(or) (when $Obj is already worn)
 	(or) (when $Obj is fine where it is)
 	(or) (when $Obj is part of something)
 	(or) (when $Obj is held by someone)
@@ -1252,8 +1341,14 @@
 (grammar [take [worn] off] for [remove $])
 
 (unlikely [remove $Obj])
-	(current player $Actor)
-	~($Obj is #wornby $Actor)
+	(current player $Player)
+	~($Obj is #wornby $Player)
+
+(before [remove $Obj])
+	($Obj is #under $Cover)
+	(current player $Player)
+	($Cover is worn by $Player)
+	(first try [remove $Cover])
 
 (instead of [remove $Obj])
 	~(wearable $Obj)
@@ -1265,8 +1360,14 @@
 	(when $Obj is part of something)
 
 (prevent [remove $Obj])
-	(current player $Actor)
-	~($Obj is recursively worn by $Actor)
+	($Obj is #under $Cover)
+	(current player $Player)
+	($Cover is worn by $Player)
+	You'd have to remove (the $Cover) first.
+
+(prevent [remove $Obj])
+	(current player $Player)
+	~($Obj is #wornby $Player)
 	But you aren't wearing (the $Obj).
 
 (narrate removing $Obj)
@@ -1274,8 +1375,13 @@
 
 (perform [remove $Obj])
 	(narrate removing $Obj)
-	(current player $Actor)
-	(now) ($Obj is #heldby $Actor)
+	(current player $Player)
+	(exhaust) {
+		*($Sub is #under $Obj)
+		(now) ($Sub is #wornby $Player)
+		(now) ($Sub is handled)
+	}
+	(now) ($Obj is #heldby $Player)
 	(now) ($Obj is handled)
 
 %% WEAR <obj>
@@ -1288,23 +1394,37 @@
 	~(wearable $Obj)
 
 (unlikely [wear $Obj])
-	(current player $Actor)
-	($Obj is #wornby $Actor)
+	(current player $Player)
+	($Obj is worn by $Player)
+
+(before [wear $Obj])
+	(current player $Player)
+	~($Obj is worn by $Player)
+	(if)
+		*($Worn is worn by $Player bottom-up)
+		(wearing $Obj removes $Worn)
+	(then)
+		(first try [remove $Worn])
+	(endif)
 
 (before [wear $Obj])
 	(wearable $Obj)
-	(current player $Actor)
-	~($Obj is nested #wornby $Actor)
+	(current player $Player)
+	~($Obj is worn by $Player)
 	(ensure $Obj is held)
 
 (prevent [wear $Obj])
-	(current player $Actor)
-	($Obj is recursively worn by $Actor)
-	You are already wearing (the $Obj).
+	(when $Obj is already worn)
 
 (prevent [wear $Obj])
 	~(wearable $Obj)
 	(The $Obj) can't be worn.
+
+(prevent [wear $Obj])
+	(current player $Player)
+	*($Worn is worn by $Player bottom-up)
+	(wearing $Obj removes $Worn)
+	You can't do that while wearing (the $Worn).
 
 (prevent [wear $Obj])
 	(when $Obj isn't directly held)
@@ -1314,8 +1434,14 @@
 
 (perform [wear $Obj])
 	(narrate wearing $Obj)
-	(current player $Actor)
-	(now) ($Obj is #wornby $Actor)
+	(current player $Player)
+	(exhaust) {
+		*($Worn is #wornby $Player)
+		(wearing $Obj covers $Worn)
+		(now) ($Worn is #under $Obj)
+		(now) ($Worn is handled)
+	}
+	(now) ($Obj is #wornby $Player)
 	(now) ($Obj is handled)
 
 %% PUT <obj> <rel> <obj>
@@ -1440,7 +1566,7 @@
 (perform [inventory])
 	(current player $Player)
 	(collect $C) *($C is #heldby $Player) (into $HeldList)
-	(collect $C) *($C is #wornby $Player) (into $WornList)
+	(collect $C) *($C is worn by $Player top-down) (into $WornList)
 	(if) (empty $HeldList) (then)
 		(narrate holding nothing)
 	(else)
@@ -1498,29 +1624,25 @@
 						\(currently closed\)
 					(elseif)
 						(from $Room through $Target to $R)
-						($R is visited)
 					(then)
-						to
-						(if) (inherently dark $R) (then)
-							darkness
-						(else)
-							(the $R)
-						(endif)
+						(describe remote room $R)
 					(endif)
-					. (line)
 				(else)
-					(if) ($Target is visited) (then)
-						to
-						(if) (inherently dark $Target) (then)
-							darkness
-						(else)
-							(the $Target)
-						(endif)
-					(endif)
-					. (line)
+					(describe remote room $Target)
 				(endif)
+				. (line)
 			(endif)
 		}
+	(endif)
+
+(describe remote room $Room)
+	(if) ($Room is visited) (then)
+		to
+		(if) (light reaches ceiling $Room) (then)
+			(the $Room)
+		(else)
+			darkness
+		(endif)
 	(endif)
 
 %% EXIST (misspelled EXITS, just for the giggles)
@@ -1540,10 +1662,10 @@
 %% GIVE <obj> TO <obj>
 %% GIVE <obj>
 
-(grammar [give/offer [held] to [animate]] for [give $ to $])
-(grammar [give/offer [animate] [held]] for [give $ to $] reversed)
+(grammar [give/offer/proffer [held] to [animate]] for [give $ to $])
+(grammar [give/offer/proffer [animate] [held]] for [give $ to $] reversed)
 
-(grammar [give/offer [held]] for [give $])
+(grammar [give/offer/proffer [held]] for [give $])
 
 (unlikely [give $Obj to $Obj])
 
@@ -1594,13 +1716,7 @@
 
 (unlikely [show $])
 
-(refuse [show $Obj to $Person])
-	(just)
-	{
-		(when $Obj is not here)
-		(or) (when $Person is not here)
-		(or) (when $Obj is out of reach)
-	}
+(action [show $Obj to $] requires $Obj to be touched) (just)
 
 (perform [show $Obj])
 	To whom?
@@ -1841,16 +1957,16 @@
 
 (unlikely [switch ~(switchable $)])
 
-(instead of [switch $Obj])
-	($Obj is on)
-	(try [switch off $Obj])
-
-(instead of [switch $Obj])
-	($Obj is off)
-	(try [switch on $Obj])
+(instead of [switch (switchable $Obj)])
+	(if) ($Obj is on) (then)
+		(try [switch off $Obj])
+	(else)
+		(try [switch on $Obj])
+	(endif)
 
 (perform [switch $Obj])
 	(The $Obj) can't be switched on or off.
+	(tick) (stop)
 
 %% SQUEEZE <obj>
 
@@ -1954,6 +2070,7 @@
 %% DRINK <obj>
 
 (grammar [drink/sip/quaff [object]] for [drink $])
+(grammar [drink/sip from [object]] for [drink $])
 
 (unlikely [drink $Obj])
 	~(potable $Obj)
@@ -1995,7 +2112,7 @@
 
 (perform [cut $Obj with $])
 	You consider cutting
-	(if) ($Obj is part of $Player) (current player $Player) (then)
+	(if) (current player $Player) ($Obj is part of $Player) (then)
 		off
 	(endif)
 	(the $Obj), but reject the idea.
@@ -2031,11 +2148,8 @@
 (unlikely [consult $Obj about $])
 	~(consultable $Obj)
 
-(refuse [consult $Obj about $])
-	(just) {
-		(when $Obj is not here)
-		(or) (when $Obj is out of reach)
-	}
+(action [consult $Obj about $] requires $Obj to be present) (just)
+(action [consult $Obj about $] requires $Obj to be touched) (just)
 
 (prevent [consult $Obj about $])
 	~(consultable $Obj)
@@ -2067,16 +2181,13 @@
 (unlikely [ask/tell $Obj about $])
 	~(animate $Obj)
 
-%% Don't require reachability:
+%% Don't require reachability (or the presence of the topic):
 
-(refuse [ask $Obj | $])
-	(just) (when $Obj is not here)
+(action [ask $Obj | $] requires $Obj to be present) (just)
+~(action [ask $ | $] requires $ to be touched)
 
-(refuse [tell $Obj about $])
-	(just) (when $Obj is not here)
-
-(refuse [tell $Obj])
-	(just) (when $Obj is not here)
+(action [tell $Obj | $] requires $Obj to be present) (just)
+~(action [tell $ | $] requires $ to be touched)
 
 (perform [ask/tell $Person about $Topic])
 	(try [talk to $Person about $Topic])
@@ -2105,8 +2216,8 @@
 
 %% Don't require reachability:
 
-(refuse [talk to $Obj | $])
-	(just) (when $Obj is not here)
+(action [talk to $Obj | $] requires $Obj to be present) (just)
+~(action [talk to $ | $] requires $ to be touched)
 
 (perform [talk to $Obj about $])
 	(try [talk to $Obj])
@@ -2124,26 +2235,6 @@
 (perform [curse])
 	You mumble a few well-chosen words to yourself.
 
-%% SHOUT TO <obj> (redirected to TALK TO by default)
-%% SHOUT (redirected to TALK by default)
-
-(grammar [shout/yell/scream to [animate]] for [shout to $])
-
-(unlikely [shout to $Obj])
-	~(animate $Obj)
-
-(refuse [shout to $Obj])
-	(just) (when $Obj is not here)
-
-(perform [shout to $Obj])
-	(try [talk to $Obj])
-
-(grammar [shout/yell/scream] for [shout])
-
-(perform [shout])
-	To whom?
-	(asking for object in [shout to []])
-
 %% PRAY
 
 (grammar [pray] for itself)
@@ -2158,37 +2249,40 @@
 (perform [shrug])
 	You shrug indifferently.
 
-%% CALL <obj> (redirected to SHOUT TO by default)
-%% CALL (redirected to SHOUT by default)
+%% CALL <obj> (redirected to TALK TO by default)
+%% CALL (redirected to CALL TO by default)
 %% Stories containing a phone would override these.
 
 (grammar [call [animate]] for [call $])
-(grammar [call to [animate]] for [call $])
+(grammar [call/shout to [animate]] for [call $])
 (grammar [call] for itself)
 
 (unlikely [call $Obj])
 	~(animate $Obj)
 
-(refuse [call $Obj])
-	(just) (when $Obj is not here)
+~(action [call $] requires $ to be touched)
+
+(perform [call (current player $)])
+	Why call when you're already right here?
+	(tick) (stop)
 
 (perform [call $Obj])
-	(try [shout to $Obj])
+	(try [talk to $Obj])
 
 (perform [call])
-	(try [shout])
+	Call whom?
+	(asking for object in [call []])
 
 %% GREET <obj> (redirected to TALK TO by default)
 %% GREET
 
-(grammar [greet/hello/hi [animate]] for [greet $])
-(grammar [greet/hello/hi] for [greet])
+(grammar [greet/hello/hi/hey [animate]] for [greet $])
+(grammar [greet/hello/hi/hey] for [greet])
 
 (unlikely [greet $Obj])
 	~(animate $Obj)
 
-(refuse [greet $Obj])
-	(just) (when $Obj is not here)
+~(action [greet $] requires $ to be touched)
 
 (perform [greet $Obj])
 	(try [talk to $Obj])
@@ -2233,8 +2327,8 @@
 (unlikely [tell $Obj to | $])
 	~(animate $Obj)
 
-(refuse [tell $NPC to | $])
-	(just) (when $NPC is not here)
+(action [tell $NPC to | $] requires $NPC to be present) (just)
+~(action [tell $ to | $] requires $ to be touched)
 
 (instead of [tell $NPC to greet])
 	(try [greet $NPC])
@@ -2255,8 +2349,7 @@
 (grammar [smell/sniff/inhale [object]] for [smell $])
 (grammar [smell/sniff/inhale] for [smell])
 
-(refuse [smell $Obj])
-	(just) (when $Obj is not here)
+~(action [smell $] requires $ to be touched)
 
 (perform [smell $Obj])
 	(The $Obj) smell(s $Obj) as expected.
@@ -2359,7 +2452,8 @@
 (describe action [enter $Obj])
 	get into (the full $Obj)
 
-~(refuse [enter (room $)])
+%% Rooms are generally not present
+~(action [enter (room $)] requires $ to be present)
 
 (before [enter (actor container $Obj)])
 	($Obj is closed)
@@ -2446,32 +2540,32 @@
 (grammar [get/jump/go [out off] of [single]] for [leave $])
 (grammar [get/jump/go off [single]] for [leave $])
 
-(understand [u/up] as [leave $Obj])
+(understand [u/up] as [leave])
 	(current player $Player)
 	($Player has parent $Obj)
 	(seat $Obj)
 
-(understand [go/get u/up] as [leave $Obj])
+(understand [go/get u/up] as [leave])
 	(current player $Player)
 	($Player has parent $Obj)
 	(seat $Obj)
 
-(understand [d/down] as [leave $Obj])
+(understand [d/down] as [leave])
 	(current player $Player)
 	($Player is #on $Obj)
 	~(seat $Obj)
 
-(understand [go/get/climb d/down] as [leave $Obj])
+(understand [go/get/climb d/down] as [leave])
 	(current player $Player)
 	($Player is #on $Obj)
 	~(seat $Obj)
 
-(understand [out] as [leave $Obj])
+(understand [out] as [leave])
 	(current player $Player)
 	($Player is #in $Obj)
 	~(room $Obj)
 
-(understand [go/get out] as [leave $Obj])
+(understand [go/get out] as [leave])
 	(current player $Player)
 	($Player is #in $Obj)
 	~(room $Obj)
@@ -2495,7 +2589,7 @@
 	~{
 		($Actor has ancestor $Obj)
 	(or)
-		($Obj is nested #wornby $Actor)
+		($Obj is worn by $Actor)
 	}
 
 ~(very unlikely [leave (current room $)])
@@ -2526,7 +2620,7 @@
 
 (instead of [leave $Obj])
 	(current player $Actor)
-	($Obj is nested #wornby $Actor)
+	($Obj is worn by $Actor)
 	(try [remove $Obj])
 
 (instead of [leave (current room $)])
@@ -2582,26 +2676,40 @@
 		*(dict $Room)
 	(matching all of $Filtered)
 
-(unlikely [go to (current room $)])
+(unlikely [go to $]) %% Prefer default actions on objects to default actions on rooms, if both are enabled
+	(default actions enabled)
+	(default actions apply to rooms)
+(very unlikely [go to $Room]) %% Don't call it very unlikely just because it involves a room
+	(just) (current room $Room) %% But going to the current room should still be very unlikely
 
-~(very unlikely [go to $])
+%% Rooms generally aren't present
+~(action [go to $] requires $ to be present)
 
-~(refuse [go to $])
+%% Utility like (last $) that also returns the everything-but-last of the list
+%% In other words, it's the opposite of ($List = [$Head | $Rest])
+(interface (split last element from $<List into $>Rest and $>Last))
+(split last element from [$Last] into [] and $Last)
+(split last element from [$Head | $OldRest] into [$Head | $NewRest] and $Last)
+	(split last element from $OldRest into $NewRest and $Last)
 
 (perform [go to $Room])
 	(current room $Here)
 	(if) ($Here = $Room) (then)
 		You are already in (the $Room).
 		(tick) (stop)
-	(elseif) (shortest path from $Here to $Room is $Path) (then)
+	(elseif)
+		(shortest path from $Here to $Room is $FullPath)
+		(split last element from $FullPath into $Path and $Final)
+	(then)
 		(exhaust) {
 			*($Dir is one of $Path)
-			(line) \( attempting to go (name $Dir) \) (line)
+			(now) (moving long distances) %% Switch to a more minimal reporting style
 			(try [go $Dir])
 			(tick)
 			(par)
 		}
-		(inhibit next tick)
+		(now) (last step of movement) %% And switch back for the last step
+		(try [go $Final])
 	(else)
 		You don't know how to get to (the $Room) from here.
 		(tick) (stop)
@@ -2727,7 +2835,7 @@
 	You give (the $Obj) a bit of a push.
 
 (perform [push $Obj])
-	You apply a bit of force to (the $Obj), but (it $Obj) (doesn't $Obj) budge.
+	You apply a bit of force to (the $Obj), but (it $Obj doesn't) budge.
 
 %% PULL <obj>
 
@@ -2902,6 +3010,11 @@
 		(endif)
 	(endif)
 
+%% If this is a step in a long-distance movement, keep the reporting short and sweet
+(narrate leaving $ $Dir)
+	(moving long distances)
+	\( (name $Dir) \) (line)
+
 (narrate leaving $Room $Dir)
 	You
 	(if) ($Dir is one of [#up #down]) (then)
@@ -2949,6 +3062,11 @@
 (prevent [leave $Room $Dir by $])
 	(prevent [leave $Room $Dir])
 
+%% As above
+(narrate leaving $ $Dir by $)
+	(moving long distances)
+	\( (name $Dir) \) (line)
+
 (narrate leaving $ $Dir by $Obj)
 	You drive (the $Obj) (name $Dir).
 	(par)
@@ -2974,31 +3092,34 @@
 
 (command [quit])
 (understand [quit/q] as [quit])
+(prevent [quit])
+	~(interpreter supports quit)
+	(div @meta) { In this interpreter, close the window to quit the game. }
 (perform [quit])
-	Really quit? \(y (no space) / (no space) n\)
+	(div @meta) { Really quit? \(y (no space) / (no space) n\) }
 	(if) (yesno) (then)
-		(display quit message)
-		(line)
+		(div @meta) (display quit message)
 		(quit)
 	(endif)
 	(stop)
 
 (display quit message)
-	(par)
 	Thanks for playing!
 
 %% RESTART
 
 (understand command [restart])
 (perform [restart])
-	Restart the game from the beginning? \(
-	(if) (library links enabled) (then) (link) y (else) y (endif)
-	(no space) / (no space)
-	(if) (library links enabled) (then) (link) n (else) n (endif)
-	\)
+	(div @meta) {
+		Restart the game from the beginning? \(
+		(if) (library links enabled) (then) (link) y (else) y (endif)
+		(no space) / (no space)
+		(if) (library links enabled) (then) (link) n (else) n (endif)
+		\)
+	}
 	(if) (yesno) (then)
 		(restart)
-		Failed to restart.
+		(div @meta) { Failed to restart. }
 	(endif)
 	(stop)
 
@@ -3009,13 +3130,13 @@
 	(if) (save $ComingBack) (then)
 		(if) ($ComingBack = 1) (then)
 			(roman)
-			Game state restored successfully.
+			(div @meta) { Game state restored successfully. }
 			(div @roomheader) (location headline)
 		(else)
-			Game state saved successfully.
+			(div @meta) { Game state saved successfully. }
 		(endif)
 	(else)
-		Failed to save the game state.
+		(div @meta) { Failed to save the game state. }
 	(endif)
 	(stop)
 
@@ -3024,7 +3145,7 @@
 (understand command [restore])
 (perform [restore])
 	(restore)
-	Failed to restore the game state.
+	(div @meta) { Failed to restore the game state. }
 	(stop)
 
 %% UNDO
@@ -3032,16 +3153,16 @@
 (command [undo])
 (perform [undo])
 	(if) ~(interpreter supports undo) (then)
-		This interpreter doesn't support undo.
+		(div @meta) { This interpreter doesn't support undo. }
 	(elseif) (undo) (then)
-		Failed to undo last turn.
+		(div @meta) { Failed to undo last turn. }
 	(else)
-		There are no more turns to undo!
+		(div @meta) { There are no more turns to undo! }
 	(endif)
 	(stop)
 
 (narrate undoing $Words)
-	Undoing the last turn \( (print words $Words) \).
+	(div @meta) { Undoing the last turn \( (print words $Words) \). }
 	(line)
 	(location headline)
 
@@ -3052,19 +3173,23 @@
 (understand [transcript/script] as [transcript on])
 
 (perform [transcript on])
-	(if) (transcript on) (then)
-		Transcript enabled.
-	(else)
-		Failed to enable transcript.
-		(stop)
-	(endif)
+	(div @meta) {
+		(if) (transcript on) (then)
+			Transcript enabled.
+		(elseif) (transcript active) (then)
+			%% Do nothing, transcripting is already active
+		(else)
+			Failed to enable transcript.
+			(stop)
+		(endif)
+	}
 
 (command [transcript off])
 (understand [transcript/script off] as [transcript off])
 
 (perform [transcript off])
 	(transcript off)
-	Transcript disabled.
+	(div @meta) { Transcript disabled. }
 
 %% SCORE
 
@@ -3074,12 +3199,14 @@
 (perform [score])
 	(scoring enabled)
 	(current score $Score)
-	You currently have $Score
-	(if) ($Score = 1) (then) point (else) points (endif)
-	(if) (maximum score $Max) (then)
-		out of a maximum of $Max
-	(endif)
-	.
+	(div @meta) {
+		You currently have $Score
+		(if) ($Score = 1) (then) point (else) points (endif)
+		(if) (maximum score $Max) (then)
+			out of a maximum of $Max
+		(endif)
+		.
+	}
 
 %% NOTIFY
 
@@ -3089,7 +3216,7 @@
 (perform [notify on])
 	(scoring enabled)
 	(now) (score notifications are on)
-	Enabling score notifications.
+	(div @meta) { Enabling score notifications. }
 
 (understand command [notify off])
 	(scoring enabled)
@@ -3097,30 +3224,57 @@
 (perform [notify off])
 	(scoring enabled)
 	(now) ~(score notifications are on)
-	Score notifications have been turned off.
+	(div @meta) { Score notifications have been turned off. }
 
 %% PRONOUNS
 
 (understand command [pronouns])
 (perform [pronouns])
-	"Me" refers to yourself. (line)
-	(collect $Obj)
-		(player's it refers to $Obj)
-	(or)
-		(narrator's it refers to $Obj)
-	(into $ItList)
-	(if) (nonempty $ItList) (then) "It" refers to (or-listing $ItList). (line) (endif)
-	(if) (her refers to $Her) (then) "Her" refers to (the $Her). (line) (endif)
-	(if) (him refers to $Him) (then) "Him" refers to (the $Him). (line) (endif)
-	(if) (them refers to $Them) (then) "Them" refers to (the $Them). (line) (endif)
+	(div @meta) {
+		"Me" refers to yourself. (line)
+		(collect $Obj)
+			(player's it refers to $Obj)
+		(or)
+			(narrator's it refers to $Obj)
+		(into $ItList)
+		(if) (nonempty $ItList) (then) "It" refers to (or-listing $ItList). (line) (endif)
+		(if) (her refers to $Her) (then) "Her" refers to (the $Her). (line) (endif)
+		(if) (him refers to $Him) (then) "Him" refers to (the $Him). (line) (endif)
+		(if) (them refers to $Them) (then) "Them" refers to (the $Them). (line) (endif)
+	}
 
-%% VERBOSE / BRIEF / SUPERBRIEF
+%% VERBOSE / BRIEF / SUPERBRIEF / SUPERVERBOSE
+
+(global variable (verbosity level $))
+%% 0 = superbrief (never show room details)
+%% 1 = brief (show room details only when unvisited)
+%% 2 = verbose (show room details except when moving long distances)
+%% 3 = superverbose (always show room details)
+
+%% If the author doesn't specify, we start with "verbose"
+(startup)
+	~(verbosity level $)
+	(now) (verbosity level 2)
+
+(understand command [superbrief])
+(perform [superbrief])
+	(now) (verbosity level 0)
+	(div @meta) { (story title or default) is now in SUPERBRIEF mode. Location details will never be shown while moving, even on a first visit. }
+
+(understand command [brief])
+(perform [brief])
+	(now) (verbosity level 1)
+	(div @meta) { (story title or default) is now in BRIEF mode. Location details will not be shown when moving to a previously-visited area. }
 
 (understand command [verbose])
-(understand [brief/superbrief] as [verbose])
 (perform [verbose])
-	The verbosity level of this story is not adjustable.
-	(stop)
+	(now) (verbosity level 2)
+	(div @meta) { (story title or default) is now in VERBOSE mode. Location details will not be shown when travelling long distances, but will be shown after normal movement. }
+
+(understand command [superverbose])
+(perform [superverbose])
+	(now) (verbosity level 3)
+	(div @meta) { (story title or default) is now in SUPERVERBOSE mode. Location details will always be shown when moving. }
 
 %% VERSION
 
@@ -3311,7 +3465,12 @@
 (understand $Words as $Action)
 	(default actions enabled)
 	~{ (implicit action is $) ~(implicit action wants direction) }
-	*(understand $Words as non-all object $Obj)
+	{
+		*(understand $Words as non-all object $Obj)
+	(or)
+		(default actions apply to rooms)
+		*(understand $Words as room name $Obj)
+	}
 	~(empty $Obj)
 	~($Obj = [1])
 	(if) ($Obj = [a $RealObj]) (then)
@@ -3320,6 +3479,8 @@
 		(default action $Obj $Action)
 	(endif)
 
+(default action (current room $) [look])
+(default action (room $Obj) [go to $Obj])
 (default action $Obj [examine $Obj])
 
 (understand $Words as $Words)
@@ -3390,6 +3551,11 @@
 	(the full $Obj)
 	(describe self-describing action $More)
 
+%% Debugging predicates:
+
+(interface (actions on))
+(interface (actions off))
+
 (actions on)
 	(now) (tracing actions)
 
@@ -3418,15 +3584,24 @@
 	(tick)
 	(par)
 
+%% In library 1.1.0, (refuse $) was overhauled to call out to two more specific predicates that authors can more easily override for their own actions. Plus, these predicates can now be checked in (prevent $) rules as well!
+
 (refuse $Action)
+	*(action $Action requires $Obj to be present)
+	(when $Obj is not here)
+
+(refuse $Action)
+	*(action $Action requires $Obj to be touched)
+	(when $Obj is out of reach)
+
+(action $Action requires $Obj to be present) %% Assume all physical objects need presence
 	*($Obj is one of $Action)
 	(object $Obj)
 	~(direction $Obj)
 	~(relation $Obj)
-	{
-		(when $Obj is not here)
-		(or) (when $Obj is out of reach)
-	}
+
+(action $Action requires $Obj to be touched)
+	*(action $Action requires $Obj to be present) %% Assume all presence-required objects need touch too
 
 (before $)	(fail)
 
@@ -3690,8 +3865,14 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Daemons
 
+(interface (inhibit next tick))
 (inhibit next tick)
 	(now) (inhibiting next tick)
+
+%% When something dramatic happens in an action rule, we (stop) to cut off any further actions in the sequence. When something dramatic happens in an (on every tick) rule, we DON'T do that, because it would be weird to have only half a tick happen. Instead, we call this, which (stop)s once the tick is done.
+(interface (stop after this tick))
+(stop after this tick)
+	(now) (stopping after this tick)
 
 (tick)
 	(if) (inhibiting next tick) (then)
@@ -3701,6 +3882,10 @@
 		(exhaust) *(early on every tick)
 		(exhaust) *(on every tick)
 		(exhaust) *(late on every tick)
+		(if) (stopping after this tick) (then)
+			(now) ~(stopping after this tick)
+			(stop)
+		(endif)
 	(endif)
 
 %% Stories may add rules to the following predicates:
@@ -3811,7 +3996,7 @@
 	(endif)
 
 (narrate $Obj leaving $ $Dir to $NewRoom)
-	(The $Obj) disappear(s $Obj) (name $Dir) 
+	(The $Obj) disappear(s $Obj) (name $Dir)
 	(if) ($NewRoom is visited) (then) to (the $NewRoom) (endif).
 
 (narrate $Obj entering $NewRoom from $OldRoom)
@@ -3875,6 +4060,10 @@
 	(if) (player can see $NPC) (then)
 		(narrate $NPC removing $Obj)
 	(endif)
+	(exhaust) {
+		*($Sub is #under $Obj)
+		(now) ($Sub is #wornby $NPC)
+	}
 	(now) ($Obj is #heldby $NPC)
 
 (narrate $NPC removing $Obj)
@@ -3970,7 +4159,9 @@
 (interface (the $<Obj))
 (interface (the full $<Obj))
 (interface (A $<Obj))
+(interface (A full $<Obj))
 (interface (Name $<Obj))
+(interface (Tagged name $<Obj))
 (interface (The $<Obj))
 (interface (The full $<Obj))
 
@@ -4002,6 +4193,10 @@
 (es [$Single])			(es $Single)
 (the [$Single] is)		(the $Single is)
 (it [$Single] is)		(it $Single is)
+(it [$Single] has)		(it $Single has)
+(it [$Single] does)		(it $Single does)
+(it [$Single] s)		(it $Single s)
+(it [$Single] es)		(it $Single es)
 (them [$Single])		(them $Single)
 
 (it (nonempty $List))		they
@@ -4017,7 +4212,7 @@
 (it (nonempty $List) is)	they're
 (them (nonempty $List))		them
 
-(the full $Obj)		
+(the full $Obj)
 	(the $Obj)
 	(add location information for $Obj)
 
@@ -4087,10 +4282,10 @@
 (That's $Obj)		(current player $Obj) You're
 
 (a (proper $Obj))	(maybe link $Obj)
-(the (proper $Obj))	(name $Obj)
+(the (proper $Obj))	(tagged name $Obj)
 
 (a (your $Obj))		your (maybe link $Obj)
-(the (your $Obj))	your (name $Obj)
+(the (your $Obj))	your (tagged name $Obj)
 
 (a (singleton $Obj))	(maybe link $Obj {(the $_)})
 
@@ -4127,8 +4322,18 @@
 (its (male $))		his
 (it (male $) is)	he's
 
+(it (gender-neutral $))		they
+(them (gender-neutral $))	them
+(itself (gender-neutral $))	themself
+(its (gender-neutral $))	their
+(it (gender-neutral $) is)	they're
+(it (gender-neutral $) has)	they have
+(it (gender-neutral $) does)	they do
+(it (gender-neutral $) s)
+(it (gender-neutral $) es)
+
 (a $Obj)		a (maybe link $Obj)
-(the $Obj)		the (name $Obj)
+(the $Obj)		the (tagged name $Obj)
 (it $)			it
 (them $)		it
 (itself $)		itself
@@ -4141,14 +4346,24 @@
 (does $)		does
 (the $O is)		(the $O) (is $O)
 (it $O is)		(it $O) (is $O)
+(it $O has)		(it $O) (has $O)
+(it $O does)	(it $O) (does $O)
+(it $O s)		(s $O)  %% To be used when subject is a pronoun
+(it $O es)		(es $O) %% (behaves differently for they/them)
 (that $)		that
 (That's $)		That's
 
 (doesn't $Obj)		(does $Obj) (no space) n't
+(it $Obj doesn't)	(it $Obj does) (no space) n't
 
+(tagged name $Obj) (name $Obj)
 (name $)
 
+%% Avoid a compiler warning, since the library doesn't use this:
+(interface (Its $<Obj))
+
 (Name $Obj)		(uppercase) (name $Obj)
+(Tagged name $Obj)	(uppercase) (tagged name $Obj)
 (A $Obj)		(uppercase) (a $Obj)
 (The $Obj)		(uppercase) (the $Obj)
 (A full $Obj)		(uppercase) (a full $Obj)
@@ -4161,14 +4376,14 @@
 (interface ($<Obj))
 
 ($Obj)
-	(link) (name $Obj)
+	(link) (tagged name $Obj)
 
 (interface ($<Obj $<Text))
 
 ($Obj $Text)
 	(if) (interpreter supports links) (then)
 		(collect words)
-			(name $Obj)
+			(tagged name $Obj)
 		(into $Words)
 		(link $Words) (query $Text)
 	(else)
@@ -4177,9 +4392,9 @@
 
 (maybe link $Obj)
 	(if) (library links enabled) (then)
-		(link) (name $Obj)
+		(link) (tagged name $Obj)
 	(else)
-		(name $Obj)
+		(tagged name $Obj)
 	(endif)
 
 (maybe link $Obj $Closure)
@@ -4222,8 +4437,12 @@
 		($Rest = $Tail)
 	(endif)
 	(if) (empty $Rest) (then)
-		(if) ($NPrinted > 1) (then) , (endif)
-		(if) ($NPrinted > 0) (then) $Conjunction (endif)
+		(if) ($Conjunction = @,) (then) %% Passing @, as the conjunction means use commas for everything
+			(if) ($NPrinted > 0) (then) , (endif)
+		(else)
+			(if) ($NPrinted > 1) (then) , (endif)
+			(if) ($NPrinted > 0) (then) $Conjunction (endif)
+		(endif)
 	(else)
 		(if) ($NPrinted > 0) (then) , (endif)
 	(endif)
@@ -4248,6 +4467,8 @@
 		(listing $Rest $PrintClosure $Conjunction $The $NPp1)
 	(endif)
 
+(interface (list of objects $<Rel $<Loc))
+
 (list of objects $Rel $Loc)
 	(collect $Obj)
 		*($Obj is $Rel $Loc)
@@ -4259,6 +4480,7 @@
 
 (dict (your $))
 	my mine
+	your %% In case players are excessively literal (or copy-pasting)
 
 (dict (pair $))
 	pair
@@ -4284,15 +4506,10 @@
 		unlocked
 	(endif)
 
-(dict (room $Room))
-	(inherently dark $Room)
-	~(light reaches ceiling $Room)
-	dark darkness
-
 %% By default, any word mentioned in the name rule is included:
 
 (dict $Obj)
-	(name $Obj)
+	(tagged name $Obj)
 
 %% The plural dict should only mention nouns, so the default rule can't
 %% invoke (plural name $).
@@ -4308,19 +4525,39 @@
 (notice $Obj)
 	(if) (object $Obj) (then)
 		(reveal $Obj)
-		(if) (plural $Obj) (or) (pair $Obj) (then)
+
+		%% Should we set plural pronouns?
+		(if)
+			(ambiguously plural $Obj) (or)
+			(plural $Obj) (or)
+			(pair $Obj) (or)
+			(gender-neutral $Obj)
+		(then)
 			(now) (them refers to [$Obj])
-		(elseif) (female $Obj) (then)
-			(now) (her refers to $Obj)
-		(elseif) (male $Obj) (then)
-			(now) (him refers to $Obj)
-		(else)
-			(now) (narrator's it refers to $Obj)
-			(now) (narrator's it is protected)
-			(if) (player's it refers to $Obj) (then)
-				(now) ~(player's it refers to $)
+		(endif)
+
+		%% Should we set singular pronouns?
+		(if)
+			(ambiguously plural $Obj) (or)
+			~{
+				(plural $Obj) (or)
+				(pair $Obj) (or)
+				(gender-neutral $Obj)
+			}
+		(then)
+			(if) (female $Obj) (then)
+				(now) (her refers to $Obj)
+			(elseif) (male $Obj) (then)
+				(now) (him refers to $Obj)
+			(else)
+				(now) (narrator's it refers to $Obj)
+				(now) (narrator's it is protected)
+				(if) (player's it refers to $Obj) (then)
+					(now) ~(player's it refers to $)
+				(endif)
 			(endif)
 		(endif)
+
 	(elseif) (list $Obj) (then)
 		(if) ($Obj = [$Single]) (then)
 			(notice $Single)
@@ -4331,23 +4568,46 @@
 
 (notice player's $Obj)
 	(if) ~(current player $Obj) (then)
-		(if) (plural $Obj) (or) (pair $Obj) (then)
-			(now) (them refers to [$Obj])
-		(elseif) (list $Obj) (then)
+
+		(if) (list $Obj) (then)
 			(if) ($Obj = [$Single]) (then)
 				(notice player's $Single)
 			(else)
 				(now) (them refers to $Obj)
 			(endif)
-		(elseif) (female $Obj) (then)
-			(now) (her refers to $Obj)
-		(elseif) (male $Obj) (then)
-			(now) (him refers to $Obj)
 		(else)
-			(now) (player's it refers to $Obj)
-			(if) (narrator's it refers to $Obj) (then)
-				(now) ~(narrator's it refers to $)
+
+			%% Should we set plural pronouns?
+			(if)
+				(ambiguously plural $Obj) (or)
+				(plural $Obj) (or)
+				(pair $Obj) (or)
+				(gender-neutral $Obj)
+			(then)
+				(now) (them refers to [$Obj])
 			(endif)
+
+			%% Should we set singular pronouns?
+			(if)
+				(ambiguously plural $Obj) (or)
+				~{
+					(plural $Obj) (or)
+					(pair $Obj) (or)
+					(gender-neutral $Obj)
+				}
+			(then)
+				(if) (female $Obj) (then)
+					(now) (her refers to $Obj)
+				(elseif) (male $Obj) (then)
+					(now) (him refers to $Obj)
+				(else)
+					(now) (player's it refers to $Obj)
+					(if) (narrator's it refers to $Obj) (then)
+						(now) ~(narrator's it refers to $)
+					(endif)
+				(endif)
+			(endif)
+
 		(endif)
 	(endif)
 
@@ -4402,11 +4662,10 @@
 	(The $O is) (name $Dir) from here.
 
 (descr $Obj)
-	(It $Obj) seem(s $Obj) to be harmless.
+	(It $Obj) seem(it $Obj s) to be harmless.
 
 (look $Obj)
-	($Obj has parent $Parent)
-	(look $Parent)
+	(descr $Obj)
 
 (feel (room $))
 	You poke around at your surroundings. They feel as expected.
@@ -4416,6 +4675,9 @@
 
 (appearance $Obj $ $)
 	(appearance $Obj)
+
+(appearance ($Obj is pristine))
+	(initial appearance $Obj)
 
 (appearance (item $Obj))
 	($Obj is handled)
@@ -4464,6 +4726,7 @@
 (list objects $Rel $Loc)
 	(collect $Obj)
 		*($Obj is $Rel $Loc)
+		~(current player $Obj)
 	(into $List)
 	(if) (nonempty $List) (then)
 		(Name $Rel) (the $Loc) (is $List) (a $List).
@@ -4530,23 +4793,23 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Common complaints and prevent-checks
 
-(when $O is out of sight)
-	~(player can see $O)
-	(if) (player can see) (then)
-		You can't see any such thing.
-	(else)
-		You can't see well enough to do that in the darkness.
-	(endif)
+(when $ is out of sight)
+	~(player can see)
+	You can't see well enough to do that in the darkness.
 
-(when $O is already held)
-	(current player $Actor)
-	{
-		($O is #heldby $Actor)
-		You're already holding (the $O).
-	(or)
-		($O is recursively worn by $Actor)
-		You're already wearing (the $O).
-	}
+(when $Obj is out of sight)
+	~(player can see $Obj)
+	You can't see any such thing.
+
+(when $Obj is already held)
+	(current player $Player)
+	($Obj is #heldby $Player)
+	You're already holding (the $Obj).
+
+(when $Obj is already worn)
+	(current player $Player)
+	($Obj is worn by $Player)
+	You're already wearing (the $Obj).
 
 (when $O isn't directly held)
 	(current player $Actor)
@@ -4557,16 +4820,16 @@
 	(not here $Obj)
 	(The $Obj) (isn't $Obj) here.
 
-(when $O is out of reach)
-	~($O is reachable by player)
-	(if) (player can see $O) (then)
-		You can't reach (the $O).
-	(else)
-		(The $O) (isn't $O) here.
-	(endif)
+(when (intangible $Obj) is out of reach)
+	(The $Obj is) intangible.
 
-(when (intangible $O) is out of reach)
-	(The $O is) intangible.
+(when $Obj is out of reach)
+	~(player can reach $Obj)
+	(if) (player can see $Obj) (then)
+		You can't reach (the $Obj).
+	(else)
+		(The $Obj) (isn't $Obj) here.
+	(endif)
 
 (when $O is part of something)
 	($O is #partof $Parent)
@@ -4587,7 +4850,12 @@
 	(else)
 		(That's $Obj)
 	(endif)
-	fine where (it $Obj) (is $Obj).
+	(if) (gender-neutral $Obj) (then)
+		%% Slightly awkward special case for singular they/them
+		fine where (it $Obj is) currently located.
+	(else)
+		fine where (it $Obj) (is $Obj).
+	(endif)
 
 (when ~(item $O) can't be taken)
 	You can't take (the $O).
@@ -4637,7 +4905,10 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Program entry, main loop, status bar, score
 
+(interface (startup))
+
 (program entry point)
+	(exhaust) *(startup) %% Put hooks here for anything that needs to be handled before play begins
 	(div @initial-spacer) {}
 	(update environment around player)
 	(stoppable) (intro)
@@ -4663,9 +4934,20 @@
 		(stoppable) {
 			(parse commandline $Words with choices [])
 		}
+	(elseif) (game has ended) (then)
+		(game over)
 	(else)
 		(par)
 		(stoppable) {
+			%% If this flag is still set, then a long-distance movement was interrupted by a (stop) before it reached its last step. We should explain this to the player.
+			(if) (moving long distances) (then)
+				(div @meta) {
+					Because something dramatic happened, your movement was cut short.
+				}
+				(now) ~(moving long distances)
+				(now) ~(last step of movement)
+			(endif)
+
 			(if)
 				(scoring enabled)
 				(score notifications are on)
@@ -4693,18 +4975,33 @@
 			(else)
 				(redraw status bar)
 				($ChoiceList = [])
-				> (get input $Words)
+				(prompt and input $Words)
 			(endif)
 
 			(parse commandline $Words with choices $ChoiceList)
 		}
 	(endif)
 
+(interface (prompt and input $>Words))
+
+(prompt and input $Words)
+	*(repeat forever)
+	> (get input $Words)
+
+	%% '*' is by convention used by testers to put comments in a
+	%% transcript. Ignore it and try again.
+	(if) ($Words = [\* | $]) (then)
+		(if) ~(transcript active) (then)
+			(div @meta) { A transcript is not currently being recorded. Use SCRIPT ON to start one. }
+		(endif)
+		(fail)
+	(endif)
+
 (interface (get choice of $<ChoiceList into $>Words))
 
 (get choice of $ChoiceList into $Words)
 	(enumerate choices $ChoiceList 1)
-	> (get input $Words)
+	(prompt and input $Words)
 
 (interface (enumerate choices $<ObjList $<FirstIndex))
 
@@ -4725,16 +5022,20 @@
 	(current score $Score)
 	(if) ($Score < $Reported) (then)
 		($Reported minus $Score into $Diff)
-		\( Your score has gone down by (spell out $Diff)
-		point (if) ~(1 = $Diff) (then) (no space) s (endif)
-		. \)
+		(div @meta) {
+			\( Your score has gone down by (spell out $Diff)
+			point (if) ~(1 = $Diff) (then) (no space) s (endif)
+			. \)
+		}
 		(par)
 		(now) (reported score is $Score)
 	(elseif) ($Score > $Reported) (then)
 		($Score minus $Reported into $Diff)
-		\( Your score has gone up by (spell out $Diff)
-		point (if) ~(1 = $Diff) (then) (no space) s (endif)
-		. \)
+		(div @meta) {
+			\( Your score has gone up by (spell out $Diff)
+			point (if) ~(1 = $Diff) (then) (no space) s (endif)
+			. \)
+		}
 		(par)
 		(now) (reported score is $Score)
 	(endif)
@@ -4774,8 +5075,7 @@
 
 (narrate darkness)
 	You are surrounded by darkness.
-	(current visibility ceiling $Ceil)
-	(notice $Ceil)
+	(notice #darkness)
 
 (current score 0)
 (reported score is 0)
@@ -4858,13 +5158,13 @@
 
 (story release 1)
 
-(story noun)	
+(story noun)
 	An interactive fiction
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Game over
 
-(game over)
+(game over) %% The (game over $) predicate first backtracks to free memory, then calls this
 	(par)
 	(game over status bar)
 	(if) (scoring enabled) (then)
@@ -4882,10 +5182,16 @@
 (interface (game over $<Closure))
 
 (game over $Message)
-	(par)
-	(space 5)
-	(span @bold) { \*\*\* (query $Message) \*\*\* }
-	(game over)
+	(div @gameover) {
+		(space 5)
+		\*\*\* (query $Message) \*\*\*
+		(if) (interpreter supports text alignment) (then)
+			(space 5)
+			%% Why the second (space 5)? So that if someone sets text-align: center for the Å-machine web interpreter, the initial (space 5) won't put it off-center again.
+		(endif)
+	}
+	(now) (game has ended)
+	(stop) %% This breaks out of the main game loop to free memory; the fact that (game has ended) then makes the main loop call (game over) to end things properly
 
 (game over status bar)
 	(status bar @status) {
@@ -4894,46 +5200,47 @@
 	}
 
 (game over menu)
-	(line)
-	Would you like to:
-	(if) (interpreter supports undo) (then)
+	(div @meta) {
+		Would you like to:
+		(if) (interpreter supports undo) (then)
+			(line) (space 5)
+			(if) (library links enabled) (then)
+				(link) UNDO
+			(else)
+				UNDO
+			(endif)
+			the last move,
+		(endif)
 		(line) (space 5)
 		(if) (library links enabled) (then)
-			(link) UNDO
+			(link) RESTORE a saved position,
 		(else)
-			UNDO
+			RESTORE a saved position,
 		(endif)
-		the last move,
-	(endif)
-	(line) (space 5)
-	(if) (library links enabled) (then)
-		(link) RESTORE a saved position,
-	(else)
-		RESTORE a saved position,
-	(endif)
-	(line) (space 5)
-	(exhaust) {
-		*(game over option)
 		(line) (space 5)
+		(exhaust) {
+			*(game over option)
+			(line) (space 5)
+		}
+		(if) (interpreter supports quit) (then)
+			(if) (library links enabled) (then)
+				(link) QUIT
+			(else)
+				QUIT
+			(endif)
+			the program,
+			(line) (space 5)
+		(endif)
+		or
+		(if) (library links enabled) (then)
+			(link) RESTART
+		(else)
+			RESTART
+		(endif)
+		from the beginning?
 	}
-	(if) (interpreter supports quit) (then)
-		(if) (library links enabled) (then)
-			(link) QUIT
-		(else)
-			QUIT
-		(endif)
-		the program,
-		(line) (space 5)
-	(endif)
-	or
-	(if) (library links enabled) (then)
-		(link) RESTART
-	(else)
-		RESTART
-	(endif)
-	from the beginning?
 	(line)
-	> (get input $Words)
+	(prompt and input $Words)
 	(stoppable) (parse game over $Words)
 
 (game over option)
@@ -4956,7 +5263,7 @@
 
 (parse game over [undo])
 	(if) (undo) (or) (then)
-		Failed to undo last turn.
+		(div @meta) { Failed to undo last turn. }
 	(endif)
 
 (parse game over [amusing])
@@ -4969,7 +5276,7 @@
 	(quit)
 
 (parse game over $)
-	Please type one of the given words.
+	(div @meta) { Please type one of the given words. }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Parser: Global variables
@@ -5004,6 +5311,10 @@
 (understand $Words as direction $Output)
 	(parse direction list $Words $ObjList)
 	(mark multi-object $ObjList into $Output)
+
+%% Deal with serial commas
+(parse direction list [and | $Rest] $Out)
+	*(parse direction list $Rest $Out)
 
 (parse direction list $Words [$Head | $Tail])
 	*(split $Words by [, and] into $Left and $Right)
@@ -5072,7 +5383,7 @@
 	*(parse $Words as single object $Output $Closure [])
 
 (understand $Words as object $Output preferably child of $Parent)
-	*(parse $Words as object $Output $Parent [] 1)
+	*(parse $Words as object $Output {($_ has parent $Parent)} [] 1)
 
 (understand $Words as object $Output preferably takable)
 	*(parse $Words as object $Output {(takable $_)} [] 1)
@@ -5098,7 +5409,7 @@
 
 (understand $Words as object $Output preferably worn)
 	(current actor $Actor)
-	*(parse $Words as object $Output {($_ is #wornby $Actor)} [] 1)
+	*(parse $Words as object $Output {($_ is worn by $Actor)} [] 1)
 
 (understand $Words as single object $Output preferably supporter)
 	*(parse $Words as single object $Output {(supporter $_)} [])
@@ -5122,12 +5433,14 @@
 	~($Rel is one of [#partof #heldby #wornby])
 	(current player $Player)
 	~($Obj has ancestor $Player)
+	~($Obj is nested #wornby $)
+	~($Obj is nested #heldby $)
 
+%% This predicate used to do something different if $Policy was an object
+%% Now it doesn't, because object policies caused obscure bugs for not much gain
+%% Instead, it just tests that the policy is bound to a list, because $ is used for the null policy
+%% (bound $) isn't enough to satisfy the compiler's checks, and (fully bound $) is too much, closures can have non-fully-bound inputs
 (interface (verify object policy $Policy $<Obj))
-
-(verify object policy (object $Policy) $Obj)
-	($Obj has parent $Policy)
-
 (verify object policy (nonempty $Policy) $Obj)
 	(query $Policy $Obj)
 
@@ -5192,6 +5505,10 @@
 (mark multi-object [$Head | $Tail] into [+ $Head | $Tail])
 	(object $Head)
 (mark multi-object $Other into $Other)
+
+%% Avoid error when using serial comma (TAKE X, Y, AND Z)
+(parse noun list [and | $Rest] as $ObjList $Policy $AllAllowed)
+	(parse noun list $Rest as $ObjList $Policy $AllAllowed)
 
 (parse noun list $Words as $ObjList $Policy $AllAllowed)
 	(split $Words by [, and] into $Left and $Right)
@@ -5434,6 +5751,7 @@
 	(filter $Words into $Filtered)
 	(determine object $Obj)
 		*(topic $Obj)
+		(words $Filtered sufficiently specify $Obj)
 	(from words)
 		*(dict $Obj)
 	(matching all of $Filtered)
@@ -5549,10 +5867,7 @@
 (interface (parse commandline $<Words with choices $<ChoiceList))
 
 (parse commandline [] with choices $)
-	Come again?
-
-(parse commandline [\* | $] with choices $)
-	%% By convention used by testers to put comments in a transcript.
+	(div @meta) { Come again? }
 
 (parse commandline [undo] with choices $)
 	(try [undo])
@@ -5560,6 +5875,7 @@
 (parse commandline $Words with choices $ChoiceList)
 	%% Before proceeding, save the current undo state:
 	(if) (save undo 1) (then)
+		(roman)
 		(narrate undoing $Words)
 		(stop)
 	(endif)
@@ -5612,7 +5928,7 @@
 			(now) (last command was $GoodCmd)
 			(rewrite $GoodCmd into $ActualWords)
 		(else)
-			\( Sorry, I don't know what to fix. \)
+			(div @meta) { \( Sorry, I don't know what to fix. \) }
 			(stop)
 		(endif)
 	(else)
@@ -5676,18 +5992,23 @@
 	(now) (allowing parse errors)
 	(if) *(understand $Words as $BadAction) (then)
 		(if) ([all] is one of $BadAction) (then)
-			\( The word "all" is not allowed in that context.
-			Please be more specific. \)
+			(div @meta) {
+				\( The word "all" is not allowed in that context. Please be more specific. \)
+			}
 		(elseif) ([,] is one of $BadAction) (then)
-			\( You're not allowed to use multiple objects in that
-			context. Please do it step by step. \)
+			(div @meta) {
+				\( You're not allowed to use multiple objects in that
+				context. Please do it step by step. \)
+			}
 		(else)
-			\( I only understood you as far as wanting to
-			(describe action $BadAction)
-			. \)
+			(div @meta) {
+				\( I only understood you as far as wanting to
+				(describe action $BadAction)
+				. \)
+			}
 		(endif)
 	(else)
-		\( I'm sorry, I didn't understand what you wanted to do. \)
+		(div @meta) { \( I'm sorry, I didn't understand what you wanted to do. \) }
 	(endif)
 	(stop)
 
@@ -5759,9 +6080,11 @@
 			$Template
 			$ObjList)
 	(then)
-		Did you want to (describe action $ComplexAction)?
+		(div @meta) {
+			Did you want to (describe action $ComplexAction)?
+		}
 		(par)
-		> (get input $Words)
+		(prompt and input $Words)
 		{
 			(now) (head noun is required)
 			(disambiguate by object name $Words $Template $ObjList $Result)
@@ -5773,13 +6096,15 @@
 			(stop)
 		}
 	(else)
-		Did you want to: (line)
-		(enumerate actions $AskList 1 $)
-		(if) ~{ (library links enabled) (interpreter supports links) } (then)
-			\( Type the corresponding number \)
-		(endif)
+		(div @meta) {
+			Did you want to: (line)
+			(enumerate actions $AskList 1 $)
+			(if) ~{ (library links enabled) (interpreter supports links) } (then)
+				\( Type the corresponding number \)
+			(endif)
+		}
 		(par)
-		> (get input $Words)
+		(prompt and input $Words)
 		{
 			(understand $Words as number $N)
 			($N > 0)
@@ -5926,12 +6251,15 @@
 %% Asking a yes/no question:
 
 (yesno)
-	(space) > (get input $Words)
+	(if) (library links enabled) (then)
+		(link) yes (space) / (space) (link) no
+	(endif)
+	(space) (prompt and input $Words)
 	(if) ($Words = [yes]) (or) ($Words = [y]) (then)
 	(elseif) ($Words = [no]) (or) ($Words = [n]) (then)
 		(fail)
 	(else)
-		Please answer yes or no
+		(div @meta) { Please answer yes or no. }
 		(yesno)
 	(endif)
 
@@ -5940,12 +6268,14 @@
 (interface (get number from $<First to $<Last $>Number))
 
 (get number from $First to $Last $N)
-	$First - $Last > (get input $Input)
+	$First - $Last (prompt and input $Input)
 	(understand $Input as number $N)
 	~($N < $First)
 	~($N > $Last)
 
 %% Waiting for a keypress:
+
+(interface (any key))
 
 (any key)
 	(get key $)
@@ -6049,16 +6379,18 @@
 (interface ($>Obj has ancestor $>Ancestor))
 
 ($Obj has ancestor $Ancestor)
-	(if) (bound $Obj) (then)
+	(if) (fully bound $Obj) (then)
 		($Obj has parent $Parent)
 		{
-			($Parent = $Ancestor) (or)
+			($Parent = $Ancestor)
+		(or)
 			*($Parent has ancestor $Ancestor)
 		}
 	(else)
 		*($Sub has parent $Ancestor)
 		{
-			($Obj = $Sub) (or)
+			($Obj = $Sub)
+		(or)
 			*($Obj has ancestor $Sub)
 		}
 	(endif)
@@ -6066,7 +6398,7 @@
 (interface ($>Obj is nested $>Rel $>Loc))
 
 ($Obj is nested $Rel $Loc)
-	(if) (bound $Obj) (then)
+	(if) (fully bound $Obj) (then)
 		($Obj has parent $Parent)
 		{
 			($Obj has relation $Rel)
@@ -6085,38 +6417,111 @@
 (interface ($>Obj is part of $>Ancestor))
 
 ($Obj is part of $Ancestor)
+	*($Obj is recursively #partof $Ancestor)
+
+(interface ($>Obj is recursively $<Rel $>Ancestor))
+
+($Obj is recursively $Rel $Ancestor)
 	(if) (bound $Obj) (then)
-		($Obj is #partof $Parent)
+		($Obj is $Rel $Parent)
 		{
-			($Parent = $Ancestor) (or)
-			*($Parent is part of $Ancestor)
+			($Parent = $Ancestor)
+		(or)
+			*($Parent is recursively $Rel $Ancestor)
 		}
 	(else)
-		*($Sub is #partof $Ancestor)
-		{
-			($Obj = $Sub) (or)
-			*($Obj is part of $Sub)
-		}
+		*($Obj is recursively $Rel $Ancestor top-down)
 	(endif)
 
-(interface ($<Obj is recursively worn by $<Actor))
+(interface ($>Obj is recursively $<Rel $<Ancestor top-down))
 
-($Obj is recursively worn by $Actor)
-	($Obj is #wornby $Actor)
+($Obj is recursively $Rel $Ancestor top-down)
+	*($Sub is $Rel $Ancestor)
+	{
+		($Obj = $Sub)
+	(or)
+		*($Obj is recursively $Rel $Sub top-down)
+	}
 
-($Obj is recursively worn by $Actor)
-	($Obj is #partof $OtherObj)
-	($OtherObj is recursively worn by $Actor)
+(interface ($>Obj is recursively $<Rel $<Ancestor bottom-up))
+
+($Obj is recursively $Rel $Ancestor bottom-up)
+	*($Sub is $Rel $Ancestor)
+	{
+		*($Obj is recursively $Rel $Sub bottom-up)
+	(or)
+		($Obj = $Sub)
+	}
+
+(interface ($>Obj is worn by $>Actor))
+
+($Obj is worn by $Actor)
+	(if) (bound $Obj) (then)
+		($Obj is $Rel $Parent)
+		(if) ($Rel = #wornby) (then)
+			($Parent = $Actor)
+		(else)
+			($Rel = #under)
+			($Parent is worn by $Actor)
+		(endif)
+	(else)
+		*($Obj is worn by $Actor top-down)
+	(endif)
+
+(interface ($>Obj is worn by $<Actor top-down))
+
+($Obj is worn by $Actor top-down)
+	*($Cover is #wornby $Actor)
+	{
+		($Obj = $Cover)
+	(or)
+		*($Obj is recursively #under $Cover top-down)
+	}
+
+(interface ($>Obj is worn by $<Actor bottom-up))
+
+($Obj is worn by $Actor bottom-up)
+	*($Cover is #wornby $Actor)
+	{
+		*($Obj is recursively #under $Cover bottom-up)
+	(or)
+		($Obj = $Cover)
+	}
+
+(interface (wearing $<New covers $<Old))
+
+(wearing $New covers $Old)
+	($Old recursively goes underneath $New)
+
+(interface (wearing $<New removes $<Old))
+
+(wearing $New removes $Old)
+	($New recursively goes underneath $Old)
+
+(interface ($<Obj recursively goes underneath $>Cover))
+
+($Obj recursively goes underneath $Cover)
+	($Obj goes underneath $Next)
+	{
+		($Next = $Cover)
+	(or)
+		*($Next recursively goes underneath $Cover)
+	}
+
+(interface ($<Obj goes underneath $>Cover))
+
+($ goes underneath $)
+	(fail)
 
 %% The following predicates are useful when writing before-rules:
 
 (interface (ensure $<Obj is held))
 
 (ensure $Obj is held)
-	(current player $Actor)
-	(if) ($Obj is recursively worn by $Actor) (then)
+	(current player $Player)
+	(if) (wearable $Obj) ($Obj is worn by $Player) (then)
 		(first try [remove $Obj])
-	(elseif) (item $Obj) ~($Obj is #heldby $Actor) (then)
+	(elseif) (item $Obj) ~($Obj is #heldby $Player) (then)
 		(first try [take $Obj])
 	(endif)
 
@@ -6229,6 +6634,8 @@
 		(uppercase) $Word
 	}
 
+(interface (randomly select $>Element from $<List))
+
 (randomly select $Element from $List)
 	(length of $List into $N)
 	(random from 1 to $N into $Index)
@@ -6247,19 +6654,26 @@
 (amusing enabled)		(fail)
 (amusing)			(fail)
 (library links enabled)		(fail)
-(default actions enabled)	(fail)
+(default actions apply to rooms)	(fail)
 (heads $)			(fail)
 (room $)			(fail)
+
+%% Effectively the same
+(default actions enabled)	(default actions apply to rooms)
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Fatal runtime errors
 
 (error $Code entry point)
-	(roman) \( Technical trouble:
-	(report fatal error $Code)
-	Attempting to recover with UNDO. \) (line)
+	(roman)
+	(div @meta) {
+		Technical trouble \( code $Code \):
+		(report fatal error $Code)
+		(display memory statistics)
+		Attempting to recover with UNDO.
+	}
 	(if) (undo) (or) (then)
-		Undo failed!
+		(div @meta) { Undo failed! This problem is unrecoverable. }
 	(endif)
 
 (report fatal error 1)	Heap space exhausted.
@@ -6270,3 +6684,47 @@
 (report fatal error 6)	Long-term heap space exhausted.
 (report fatal error 7)	Invalid output state.
 (report fatal error $)	Invalid error code!
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% License and copyright notice
+%% Copyright 2018-2026 Linus Åkesson and the Dialog Project contributors
+%%
+%% Redistribution and use in source and binary forms, with or without
+%% modification, are permitted provided that the following conditions are met:
+%%
+%%  1. Redistributions of source code must retain the above copyright
+%%      notice, this list of conditions and the following disclaimer.
+%%
+%%  2. Redistributions in binary form must reproduce the above copyright
+%%     notice, this list of conditions and the following disclaimer in the
+%%     documentation and/or other materials provided with the distribution.
+%%
+%%     THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+%%     IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+%%     TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+%%     PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+%%     HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+%%     SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+%%     LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+%%     DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+%%     THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+%%     (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+%%     OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+%%
+%% This license is intended to apply to the Dialog compiler and debugger and
+%% the source code of the standard libraries. Any time those components are
+%% distributed, this copyright notice should be attached. But it is not meant
+%% to limit what the compiler's output can be used for, even for projects that
+%% include the standard libraries. To make this explicit, the project is ALSO
+%% released under a modified two-clause BSD license, which is exactly the same
+%% as the above but adds this exception:
+%%
+%%     As an exception, if, as a result of you compiling your source code,
+%%     portions of this software are embedded into compiler output in binary
+%%     form, you may redistribute such embedded portions without complying
+%%     with condition 2 of the license.
+%%
+%% In other words, you can distribute the Z-machine and Å-machine bytecode that
+%% the compiler produces in any way you like, without needing to include this
+%% license file or comply with the attribution requirements (for the library
+%% or for the Z-machine runtime routines).

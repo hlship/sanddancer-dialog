@@ -6,7 +6,7 @@
            (fs/copy-tree "../dialog-extensions/lib/ext"
                          "lib/ext"
                          {:replace-existing true})
-           (fs/create-dirs "lib/dialog/debug")
-           #_(fs/copy "../dialog/stdlib.dg" "lib/dialog" {:replace true})
-           #_(fs/copy "../dialog/stddebug.dg" "lib/dialog/debug" {:replace true})
+           (fs/create-dirs "lib/dialog/debug") 
+           (fs/copy "../dialog/stdlib.dg" "lib/dialog" {:replace-existing true}) 
+           (fs/copy "../dialog/stddebug.dg" "lib/dialog/debug" {:replace-existing true})
            (println "synced"))}}}
