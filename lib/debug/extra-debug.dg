@@ -55,7 +55,7 @@
 
 (setup coyotes offer)
     (setup fight)
-    (now) (#fight in progress)
+    (now) (#fight has duration 0)
     %% Fight immediately ends because no coyotes
     (enter #open-desert)
     (tick)
@@ -66,7 +66,7 @@
            #meeting-ocean 
            #watching-family-guy
            #last-day-of-high-school])
-    (now) (#sand-dancers-arrival in progress)
+    (now) (#sand-dancers-arrival has duration 0)
     (now) (#sand-dancers-arrival has started)
     (enter #storage-room)
 

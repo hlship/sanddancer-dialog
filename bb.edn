@@ -1,0 +1,12 @@
+{:tasks
+ {sync
+  {:doc "Refresh libraries (dialog and dialog-extension)"
+   :requires ([babashka.fs :as fs])
+   :task (do
+           (fs/copy-tree "../dialog-extensions/lib/ext"
+                         "lib/ext"
+                         {:replace-existing true})
+           (fs/create-dirs "lib/dialog/debug")
+           #_(fs/copy "../dialog/stdlib.dg" "lib/dialog" {:replace true})
+           #_(fs/copy "../dialog/stddebug.dg" "lib/dialog/debug" {:replace true})
+           (println "synced"))}}}

@@ -1,0 +1,17 @@
+%% dependencies: lib/ext/debug/annotations.dg
+
+(understand command [debug scene])
+
+(perform [debug scene])
+    (exhaust) {
+        *(scene $Scene)
+        $Scene
+        (print annotations for $Scene)
+
+        (line)
+    }
+
+(annotate (recurring $) with @recurring)
+(annotate ($ has started) with [has started])
+(annotate ($ has duration $Duration) with [in progress for $Duration])
+(annotate ($ has completed) with [has completed])

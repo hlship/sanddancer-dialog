@@ -3,5 +3,5 @@ out
 *.ni
 .DS_Store
 .lsp 
-.clj-kondo/cache
+.clj-kondo
 build

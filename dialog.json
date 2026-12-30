@@ -8,8 +8,8 @@
       "src",
       "src/actions"
     ],
-    "debug" : [ "lib/debug", "lib/tc/debug", "lib/dialog/debug" ],
-    "library" : [ "lib", "lib/draconis", "lib/tc", "lib/dialog" ]
+    "debug" : [ "lib/debug", "lib/ext/debug", "lib/dialog/debug" ],
+    "library" : [ "lib", "lib/draconis", "lib/ext", "lib/dialog" ]
   },
   "build" : {
     "zblorb" : {

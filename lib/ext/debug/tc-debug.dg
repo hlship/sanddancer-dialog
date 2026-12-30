@@ -1,11 +1,13 @@
+%% dependencies: lib/ext/debug/annotations.dg, lib/ext/tc.dg
 
 %%
 %% Debugging tools for Threaded Conversation
 %%
 
-(understand command [convinfo])
+(grammar [debug conv/conversation] for [debug conversation])
+(command [debug conversation])
 
-(perform [convinfo])
+(perform [debug conversation])
     (just) (conversation status)
 
 (conversation status)
@@ -25,9 +27,10 @@
     (endif)
     (line)
     Quips:
-    (line) (space 2) Current: { (current quip $Current) $Current (or) <unset> }
-    (line) (space 2) Previous: { (previous quip $Prev) $Prev (or) <unset> }
-    (line) (space 2) Grandparent: { (grandparent quip $Grand) $Grand (or) <unset> }
+    (line) (space 2) Current: { (current quip $Current) $Current (or) none }
+    (line) (space 2) Previous: { (previous quip $Prev) $Prev (or) none }
+    (line) (space 2) Grandparent: { (grandparent quip $Grand) $Grand (or) none }
+    (just)
     (par)
     (discussable quips $Quips)
     (nonempty $Quips)
@@ -38,7 +41,7 @@
         (line)
         (space 2) 
         $Quip
-        (output annotations for $Quip)
+        (print annotations for $Quip)
         (collect $Earlier)
             *($Quip continues from $Earlier)
         (into $Continues)
@@ -88,6 +91,22 @@
 (annotate (quip $Quip) with [changes the subject])
     ($Quip changes the subject)
 
+(annotate (quip $Quip) with @dead-ended)
+    ($Quip is dead-ended)
+
+(annotate (quip $Quip) with @mid-thread)
+    ($Quip is mid-thread)
+
 (annotate (dubious $) with @dubious)
 
 (annotate ($ is relevant to current thread) with @relevant)
+
+(understand command [conversation debug on])
+
+(perform [conversation debug on])
+    (enable conversation debug logging)
+
+(understand command [conversation debug off])
+
+(perform [conversation debug off])
+    (disable conversation debug logging)

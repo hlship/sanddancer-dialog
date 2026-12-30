@@ -1,17 +1,7 @@
+%% dependencies: none
+
 %% Based on Threaded Conversation by Emily Short, Chris Connelly, et al.
-
-%% Declare topics
-
-#immediate-obligatory
-#postponed-optional
-#immediate-optional
-
-
 %% I7 refers to the baseline implementation in Inform7
-
-(extension version)
-    (line)
-    Threaded Conversation 0.8 by Howard Lewis Ship
 
 %% There are three types of player-directed quips.
 
@@ -73,7 +63,7 @@
 %% Quips are usually available; a quip that is off limits is simply treated
 %% as if it does not exist. This is not the final word, as quips may be
 %% further filtered down based on other factors, such as following prior quips,
-%% repeatablilty etc.
+%% repeatablilty, and so forth.
 
 @(available $Quip)   ~(off limits $Quip)
 (off limits $) (fail)
@@ -229,13 +219,16 @@
 %% additional NPC-directed quips are queued as well.
 
 %% Queue a quip for the NPC at precendence
-%% precedences:
-%% #immediate-obligatory - reply to player's comment
-%% #postponed-obligatory - important, survives change of subject
-%% #postponed-optional - casual, cleared on change of subject
-%% #immediate-optional - casual, cleared on any player comment
 
 (interface (queue $<Quip for $<NPC))
+
+%% establish the names of the precedences:
+#immediate-obligatory %% reply to player's comment
+
+#postponed-optional %% casual, cleared on change of subject
+
+#postponed-obligatory %% important, survives change of subject
+#immediate-optional %% casual, cleared on any player comment
 
 (queue $Quip for $NPC)
     (queue $Quip for $NPC as #immediate-obligatory)
@@ -263,6 +256,14 @@
     ~($NPC recollects $Quip)
     (queue $Quip for $NPC as #postponed-optional)
 
+%% Queues the quip for the current NPC as #postponed-obligatory
+
+(interface (queue postponed $<Quip))
+
+(queue postponed $Quip)
+    (conversation partner $NPC) 
+    (queue $Quip for $NPC as #postponed-obligatory)
+
 (interface (queue $<Quip for $<NPC as $<Precedence))
 
 (queue $Quip for $NPC as $Precedence)
@@ -270,6 +271,10 @@
     %% how it is queued. That just doesn't feel right.
     { ($NPC has conversation queue $Queue) (or) ($Queue = []) }
     %% TODO: May need to ensure quip or tuple not already queued?
+    (if) (conversation debug logging)
+    (then)
+        (log) { conv: queue $Quip for $NPC as $Precedence}
+    (endif)
     (now) ($NPC has conversation queue [[$Precedence $Quip] | $Queue])
     
 (interface (extract next quip for $<NPC as $>Quip))
@@ -301,6 +306,11 @@
 (purge optional conversation for $NPC)
     (purge #postponed-optional from conversation queue for $NPC)
     (purge #immediate-optional from conversation queue for $NPC)
+    (if) (conversation debug logging)
+    (then)
+      { ($NPC has conversation queue $NewQueue) (or) ($NewQueue = []) }
+      (log) { conv: $NPC queue is now $NewQueue }
+    (endif)
 
 (interface (record current quip $<Quip))
 
@@ -403,6 +413,10 @@
     (conversation partner $NPC)
     ($NPC has discussable quips $Quips)
     (now) (discussable quips $Quips)
+    (if) (conversation debug logging)
+    (then)
+        (log) { conv: $NPC discussable quips $Quips }
+    (endif)
 
 %% When the player does anything but discuss a quip when there's a quip hanging
 %% properly, output the nag.
@@ -458,7 +472,7 @@
     (conversation partner $NPC)
 
 (list quips $Quips)
-    (listing $Quips { (describe quip $_) } @or [] 0)
+    (listing $Quips { (describe suggested quip $_) } @or [] 0)
 
 %% (describe quip $) is only used in the context of an active conversation partner,
 %% so it's preferable to converting the quip to an action and describing the action, as
@@ -753,14 +767,14 @@
 
 (describe action $Action)
     ($Action = [perform quip $Quip])
-    %% Contrary to the documentation, using (link) (at least in the debugger), produces
-    %% odd output, so protecting it as here makes sense.
-    (if) (library links enabled)
-    (then)
-        (link) (describe quip $Quip)
-    (else)
-        (describe quip $Quip)
-    (endif)
+    (describe suggested quip $Quip)
+
+(describe suggested quip $Quip)
+    (library links enabled)
+    (link) (describe quip $Quip)
+
+(describe suggested quip $Quip)
+    (describe quip $Quip)
 
 %% Clears the conversation partner and deletes most queued content.
 (interface (reset conversation partner))
@@ -788,7 +802,6 @@
 
 (perform [change subject])
     (discussable quips $Quips)
-    (nonempty $Quips)
     (current player $Player)
     (collect $Quip)
         *($Quip is one of $Quips)
@@ -819,3 +832,16 @@
         *($Term is one of $List)
         ~($Term = $Value)
     (into $NewList)
+
+%%
+%% Control over logging
+%%
+
+(interface (enable conversation debug logging))
+(interface (disable conversation debug logging))
+
+(enable conversation debug logging)
+    (now) (conversation debug logging)
+
+(disable conversation debug logging)
+    (now) ~(conversation debug logging)
