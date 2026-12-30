@@ -27,6 +27,8 @@ Currently tested against Dialog `1c/02`.
 - Fix broken logic concerning the flashlight during Coyote's meeting
 - Must smell after rainstorm before the sage prompts you to brood about karl
 - Fixed missing word "Courage" when asking Coyote about Rabbit
+- Typo when you pass on Coyote's offered cigarette
+
 
 ### v7 - 4 Oct 2020
 
